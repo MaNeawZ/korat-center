@@ -1,0 +1,66 @@
+export const pageCatalog = [
+  { key: "users", label: "สมาชิกทีม", href: "/dashboard", icon: "TM" },
+  {
+    key: "projects",
+    label: "โปรเจกต์",
+    href: "/dashboard/projects",
+    icon: "PJ",
+  },
+  {
+    key: "project_tasks",
+    label: "งานในโปรเจกต์",
+    href: "/dashboard/project-tasks",
+    icon: "TK",
+  },
+  {
+    key: "private_log",
+    label: "บันทึกส่วนตัว",
+    href: "/dashboard/my-log",
+    icon: "MY",
+  },
+  {
+    key: "evaluations",
+    label: "ประเมินพนักงาน",
+    href: "/dashboard/evaluations",
+    icon: "EV",
+  },
+  {
+    key: "employees",
+    label: "ข้อมูลพนักงาน",
+    href: "/dashboard/employees",
+    icon: "EM",
+  },
+  {
+    key: "resigned_employees",
+    label: "ข้อมูลพนักงานที่ลาออก",
+    href: "/dashboard/resigned-employees",
+    icon: "RS",
+  },
+  {
+    key: "resignations",
+    label: "พนักงานลาออก",
+    href: "/dashboard/resignations",
+    icon: "EX",
+  },
+  {
+    key: "leave_dashboard",
+    label: "ภาพรวมการลา",
+    href: "/dashboard/leave-records",
+    icon: "LV",
+  },
+  {
+    key: "employee_leave_history",
+    label: "ประวัติการลารายคน",
+    href: "/dashboard/leave-records/employee",
+    icon: "ID",
+  },
+  {
+    key: "leave_import",
+    label: "อัปโหลดข้อมูลการลา",
+    href: "/dashboard/leave-records/import",
+    icon: "CSV",
+  },
+] as const;
+
+export type PageKey = (typeof pageCatalog)[number]["key"];
+export const pageKeys = pageCatalog.map((page) => page.key);

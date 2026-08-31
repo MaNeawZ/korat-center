@@ -1,0 +1,113 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { isWorkspaceUser } from "@/lib/access";
+import { pageCatalog } from "@/lib/page-catalog";
+
+const items = [
+  ...pageCatalog.map((page) => ({
+    ...page,
+    exact: page.key === "users" || page.key === "leave_dashboard",
+  })),
+  {
+    key: "permissions",
+    href: "/dashboard/permissions",
+    label: "กำหนดสิทธิ์",
+    icon: "AC",
+    exact: false,
+  },
+];
+
+export function Nav({
+  name,
+  username,
+  role,
+  image,
+  allowedPages,
+  logout,
+}: {
+  name: string;
+  username: string;
+  role: string;
+  image: string | null;
+  allowedPages: string[];
+  logout: () => Promise<void>;
+}) {
+  const [open, setOpen] = useState(false);
+  const pathname = usePathname();
+  const close = () => setOpen(false);
+  const owner = isWorkspaceUser(username);
+  const homeHref =
+    pageCatalog.find((page) => allowedPages.includes(page.key))?.href ??
+    "/dashboard/no-access";
+  return (
+    <>
+      <header className="mobile-topbar">
+        <Link href={homeHref} className="mobile-brand">
+          <b>T</b>
+          <span>TeamSpace</span>
+        </Link>
+        <button
+          className="menu-button"
+          aria-label="เปิดเมนู"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          <i />
+          <i />
+          <i />
+        </button>
+      </header>
+      {open && (
+        <button className="nav-backdrop" aria-label="ปิดเมนู" onClick={close} />
+      )}
+      <aside className={`sidebar ${open ? "sidebar-open" : ""}`}>
+        <Link href={homeHref} className="sidebar-brand" onClick={close}>
+          <b>T</b>
+          <span>
+            <strong>TeamSpace</strong>
+            <small>WORKFLOW OS</small>
+          </span>
+        </Link>
+        <p className="nav-label">Workspace</p>
+        <nav className="sidebar-nav">
+          {items
+            .filter((item) =>
+              item.key === "permissions"
+                ? owner
+                : allowedPages.includes(item.key),
+            )
+            .map((item) => {
+              const active = item.exact
+                ? pathname === item.href
+                : pathname === item.href ||
+                  pathname.startsWith(`${item.href}/`);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={active ? "active" : ""}
+                  onClick={close}
+                >
+                  <i>{item.icon}</i>
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+        </nav>
+        <div className="sidebar-account">
+          {image ? <img src={image} alt="" /> : <b>{name.charAt(0)}</b>}
+          <div>
+            <strong>{name}</strong>
+            <span>{role}</span>
+          </div>
+        </div>
+        <form action={logout} className="logout-form">
+          <button type="submit">ออกจากระบบ</button>
+        </form>
+      </aside>
+    </>
+  );
+}

@@ -50,7 +50,7 @@ export default async function Login({ searchParams }: Props) {
             />
           </label>
           <button className="button primary" type="submit">
-            เข้าสู่ระบบ →
+            เข้าสู่ระบบ. →
           </button>
         </form>
       </section>

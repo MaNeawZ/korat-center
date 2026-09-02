@@ -43,7 +43,15 @@ const collator = new Intl.Collator("th", {
   sensitivity: "base",
 });
 
-export function ProjectTaskDataTable({ tasks }: { tasks: ProjectTask[] }) {
+export function ProjectTaskDataTable({
+  tasks,
+  currentUserId,
+  canEditAll,
+}: {
+  tasks: ProjectTask[];
+  currentUserId: number;
+  canEditAll: boolean;
+}) {
   const [query, setQuery] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("case_code");
   const [direction, setDirection] = useState<"asc" | "desc">("asc");
@@ -177,15 +185,19 @@ export function ProjectTaskDataTable({ tasks }: { tasks: ProjectTask[] }) {
                   </td>
                   <td>
                     <div className="task-row-actions">
-                      <Link
-                        className="table-edit-link"
-                        href={`/dashboard/project-tasks/${task.id}/edit`}
-                      >
-                        แก้ไข
-                      </Link>
-                      <ProjectTaskDeleteButton
-                        action={deleteProjectTask.bind(null, task.id)}
-                      />
+                      {(canEditAll || task.assignee_id === currentUserId) && (
+                        <Link
+                          className="table-edit-link"
+                          href={`/dashboard/project-tasks/${task.id}/edit`}
+                        >
+                          แก้ไข
+                        </Link>
+                      )}
+                      {(canEditAll || task.assignee_id === currentUserId) && (
+                        <ProjectTaskDeleteButton
+                          action={deleteProjectTask.bind(null, task.id)}
+                        />
+                      )}
                     </div>
                   </td>
                 </tr>

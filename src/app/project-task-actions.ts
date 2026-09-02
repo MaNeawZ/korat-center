@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import {
   canAccessProject,
+  canEditProjectTask,
   getProjectTask,
   isProjectMember,
 } from "@/lib/project-tasks";
@@ -95,7 +96,11 @@ export async function updateProjectTask(id: number, formData: FormData) {
   const actor = await requireUser();
   const task = await getProjectTask(id);
   const editPath = `${path}/${id}/edit`;
-  if (!task || !(await canAccessProject(actor, task.project_id)))
+  if (
+    !task ||
+    !canEditProjectTask(actor, task) ||
+    !(await canAccessProject(actor, task.project_id))
+  )
     redirect(go(path, "error", "คุณไม่มีสิทธิ์แก้ไขงานนี้"));
   const parsed = parse(formData);
   if (!parsed.success)
@@ -134,7 +139,11 @@ export async function updateProjectTask(id: number, formData: FormData) {
 export async function deleteProjectTask(id: number) {
   const actor = await requireUser();
   const task = await getProjectTask(id);
-  if (!task || !(await canAccessProject(actor, task.project_id)))
+  if (
+    !task ||
+    !canEditProjectTask(actor, task) ||
+    !(await canAccessProject(actor, task.project_id))
+  )
     redirect(go(path, "error", "คุณไม่มีสิทธิ์ลบงานนี้"));
   const { error } = await getSupabaseAdmin()
     .from("app_project_tasks")

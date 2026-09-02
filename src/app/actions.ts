@@ -7,6 +7,7 @@ import { clearSession, createSession, requireUser } from "@/lib/auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { canManage, getUser, roles, type UserRole } from "@/lib/users";
 import { isWorkspaceUser } from "@/lib/access";
+import { getLandingPageHref } from "@/lib/page-access";
 
 const schema = z.object({
   name: z.string().trim().min(1).max(100),
@@ -36,15 +37,16 @@ export async function login(formData: FormData) {
     .maybeSingle();
   if (error || !data || !(await compare(password, data.password_hash)))
     redirect(url("/", "error", "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง"));
-  await createSession({
+  const user = {
     id: data.id,
     name: data.name,
     username: data.username,
     email: data.email,
     role: data.role,
     image_b64: data.image_b64,
-  });
-  redirect("/dashboard");
+  };
+  await createSession(user);
+  redirect(await getLandingPageHref(user));
 }
 export async function logout() {
   await clearSession();

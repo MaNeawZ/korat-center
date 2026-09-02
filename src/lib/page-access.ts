@@ -75,6 +75,14 @@ export async function hasPageAccess(user: AuthUser, pageKey: PageKey) {
   return (await getAllowedPageKeys(user)).includes(pageKey);
 }
 
+export async function getLandingPageHref(user: AuthUser) {
+  const allowed = await getAllowedPageKeys(user);
+  return (
+    pageCatalog.find((page) => allowed.includes(page.key))?.href ??
+    "/dashboard/no-access"
+  );
+}
+
 export async function requirePageAccess(user: AuthUser, pageKey: PageKey) {
   const allowed = await getAllowedPageKeys(user);
   if (allowed.includes(pageKey)) return;

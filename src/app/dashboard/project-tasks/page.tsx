@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { getProjectTasks } from "@/lib/project-tasks";
 import { getVisibleProjects } from "@/lib/work";
 import { requirePageAccess } from "@/lib/page-access";
+import { isWorkspaceUser } from "@/lib/access";
 
 type Props = {
   searchParams: Promise<{
@@ -107,7 +108,11 @@ export default async function ProjectTasks({ searchParams }: Props) {
                 </button>
               </form>
             </div>
-            <ProjectTaskDataTable tasks={tasks} />
+            <ProjectTaskDataTable
+              tasks={tasks}
+              currentUserId={actor.id}
+              canEditAll={isWorkspaceUser(actor.username)}
+            />
           </section>
         </>
       )}

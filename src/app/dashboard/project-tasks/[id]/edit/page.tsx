@@ -4,7 +4,11 @@ import { Notification } from "@/app/notification";
 import { ProjectTaskForm } from "@/app/project-task-form";
 import { updateProjectTask } from "@/app/project-task-actions";
 import { requireUser } from "@/lib/auth";
-import { canAccessProject, getProjectTask } from "@/lib/project-tasks";
+import {
+  canAccessProject,
+  canEditProjectTask,
+  getProjectTask,
+} from "@/lib/project-tasks";
 import { getVisibleProjects } from "@/lib/work";
 import { requirePageAccess } from "@/lib/page-access";
 
@@ -21,7 +25,10 @@ export default async function EditProjectTask({ params, searchParams }: Props) {
   if (!Number.isInteger(id)) notFound();
   const task = await getProjectTask(id);
   if (!task) notFound();
-  if (!(await canAccessProject(actor, task.project_id)))
+  if (
+    !canEditProjectTask(actor, task) ||
+    !(await canAccessProject(actor, task.project_id))
+  )
     redirect("/dashboard/project-tasks?error=คุณไม่มีสิทธิ์แก้ไขงานนี้");
   const projects = await getVisibleProjects(actor);
   const projectOptions = projects.map((project) => ({

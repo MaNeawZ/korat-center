@@ -22,6 +22,13 @@ export type ProjectTask = {
   app_users: { name: string } | null;
 };
 
+export function canEditProjectTask(
+  user: AuthUser,
+  task: Pick<ProjectTask, "assignee_id">,
+) {
+  return isWorkspaceUser(user.username) || task.assignee_id === user.id;
+}
+
 export async function canAccessProject(user: AuthUser, projectId: number) {
   if (isWorkspaceUser(user.username)) return true;
   const { data } = await getSupabaseAdmin()

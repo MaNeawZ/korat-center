@@ -811,6 +811,41 @@ a {
   color: var(--muted);
   font-size: 11px;
 }
+.leave-import-stats {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+}
+.latest-import {
+  min-width: 270px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  background: #edf8f2;
+  border: 1px solid #cde8d8;
+  border-radius: 17px;
+  padding: 16px 19px;
+}
+.latest-import-dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #2f9d68;
+  box-shadow: 0 0 0 5px rgba(47, 157, 104, 0.12);
+}
+.latest-import span:not(.latest-import-dot) {
+  display: block;
+  color: #397056;
+  font-size: 11px;
+  margin-bottom: 3px;
+}
+.latest-import strong {
+  display: block;
+  color: #174d35;
+  font: 700 14px var(--font-display);
+  white-space: nowrap;
+}
 .panel {
   background: var(--panel);
   border: 1px solid var(--line);
@@ -1425,6 +1460,17 @@ textarea:focus {
   .dashboard-hero {
     align-items: flex-start;
     flex-direction: column;
+  }
+  .leave-import-stats {
+    width: 100%;
+    flex-direction: column;
+  }
+  .latest-import {
+    min-width: 0;
+    width: 100%;
+  }
+  .latest-import strong {
+    white-space: normal;
   }
   .counter {
     width: 100%;

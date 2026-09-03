@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { MultiImagePicker } from "@/app/multi-image-picker";
+import { ProjectTaskFilePicker } from "@/app/project-task-file-picker";
 
 type ProjectOption = {
   id: number;
@@ -18,7 +18,6 @@ type InitialTask = {
   startDate: string;
   dueDate: string;
   note: string;
-  images: string[];
 };
 
 export function ProjectTaskForm({
@@ -139,7 +138,7 @@ export function ProjectTaskForm({
           defaultValue={initial?.note}
         />
       </label>
-      <MultiImagePicker defaultValue={initial?.images} />
+      <ProjectTaskFilePicker />
       <button className="button primary" type="submit">
         {submitLabel}
       </button>

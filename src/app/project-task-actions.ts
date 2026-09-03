@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { sendProjectTaskToDiscord } from "@/lib/discord";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import {
   canAccessProject,
@@ -25,14 +26,9 @@ const schema = z.object({
   startDate: z.string().max(10),
   dueDate: z.string().max(10),
   note: z.string().max(10000),
-  images: z.array(z.string().startsWith("data:image/").max(1_000_000)).max(5),
 });
 
 function parse(formData: FormData) {
-  let images: unknown = [];
-  try {
-    images = JSON.parse(String(formData.get("images_b64") ?? "[]"));
-  } catch {}
   return schema.safeParse({
     projectId: formData.get("project_id"),
     caseCode: formData.get("case_code"),
@@ -43,7 +39,47 @@ function parse(formData: FormData) {
     startDate: formData.get("start_date") ?? "",
     dueDate: formData.get("due_date") ?? "",
     note: formData.get("note") ?? "",
-    images,
+  });
+}
+
+function getFiles(formData: FormData) {
+  const files = formData
+    .getAll("attachments")
+    .filter((value): value is File => value instanceof File && value.size > 0);
+  const totalSize = files.reduce((total, file) => total + file.size, 0);
+  if (files.length > 5 || totalSize > 5_000_000)
+    throw new Error("FILES_TOO_LARGE");
+  return files;
+}
+
+async function getDiscordContext(projectId: number, assigneeId: number) {
+  const db = getSupabaseAdmin();
+  const [{ data: project }, { data: assignee }] = await Promise.all([
+    db.from("app_projects").select("name").eq("id", projectId).single(),
+    db.from("app_users").select("name").eq("id", assigneeId).single(),
+  ]);
+  if (!project || !assignee) throw new Error("DISCORD_CONTEXT_NOT_FOUND");
+  return { projectName: project.name, assigneeName: assignee.name };
+}
+
+async function notifyDiscord(
+  formData: FormData,
+  data: z.infer<typeof schema>,
+  submittedBy: string,
+) {
+  const files = getFiles(formData);
+  const context = await getDiscordContext(data.projectId, data.assigneeId);
+  return sendProjectTaskToDiscord({
+    ...context,
+    caseCode: data.caseCode,
+    workType: data.workType,
+    priority: data.priority,
+    status: data.status,
+    note: data.note,
+    startDate: data.startDate,
+    dueDate: data.dueDate,
+    submittedBy,
+    files,
   });
 }
 
@@ -56,7 +92,8 @@ export async function createProjectTask(formData: FormData) {
     redirect(go(path, "error", "คุณไม่ได้เป็นสมาชิกโปรเจกต์นี้"));
   if (!(await isProjectMember(parsed.data.projectId, parsed.data.assigneeId)))
     redirect(go(path, "error", "ผู้รับผิดชอบไม่ได้เป็นสมาชิกโปรเจกต์"));
-  const { error } = await getSupabaseAdmin()
+  const db = getSupabaseAdmin();
+  const { data: task, error } = await db
     .from("app_project_tasks")
     .insert({
       project_id: parsed.data.projectId,
@@ -68,11 +105,13 @@ export async function createProjectTask(formData: FormData) {
       start_date: parsed.data.startDate || null,
       due_date: parsed.data.dueDate || null,
       note: parsed.data.note || null,
-      images_b64: parsed.data.images,
+      images_b64: [],
       created_by: actor.id,
       updated_at: new Date().toISOString(),
-    });
-  if (error)
+    })
+    .select("id")
+    .single();
+  if (error || !task)
     redirect(
       go(
         path,
@@ -82,6 +121,27 @@ export async function createProjectTask(formData: FormData) {
           : "เพิ่มงานไม่สำเร็จ",
       ),
     );
+  let discordMessageUrl: string;
+  try {
+    discordMessageUrl = await notifyDiscord(formData, parsed.data, actor.name);
+  } catch (discordError) {
+    await db.from("app_project_tasks").delete().eq("id", task.id);
+    const message =
+      discordError instanceof Error &&
+      discordError.message === "DISCORD_WEBHOOK_NOT_CONFIGURED"
+        ? "โปรเจกต์นี้ยังไม่ได้ตั้งค่า Discord Channel"
+        : discordError instanceof Error &&
+            discordError.message === "FILES_TOO_LARGE"
+          ? "ไฟล์แนบต้องไม่เกิน 5 ไฟล์ และรวมไม่เกิน 5 MB"
+          : "ส่งรายละเอียดงานไป Discord ไม่สำเร็จ";
+    redirect(go(path, "error", message));
+  }
+  const { error: linkError } = await db
+    .from("app_project_tasks")
+    .update({ images_b64: [discordMessageUrl] })
+    .eq("id", task.id);
+  if (linkError)
+    redirect(go(path, "error", "บันทึกลิงก์ข้อความ Discord ไม่สำเร็จ"));
   revalidatePath(path);
   redirect(
     go(
@@ -109,6 +169,20 @@ export async function updateProjectTask(id: number, formData: FormData) {
     redirect(go(editPath, "error", "คุณไม่ได้เป็นสมาชิกโปรเจกต์นี้"));
   if (!(await isProjectMember(parsed.data.projectId, parsed.data.assigneeId)))
     redirect(go(editPath, "error", "ผู้รับผิดชอบไม่ได้เป็นสมาชิกโปรเจกต์"));
+  let discordMessageUrl: string;
+  try {
+    discordMessageUrl = await notifyDiscord(formData, parsed.data, actor.name);
+  } catch (discordError) {
+    const message =
+      discordError instanceof Error &&
+      discordError.message === "DISCORD_WEBHOOK_NOT_CONFIGURED"
+        ? "โปรเจกต์นี้ยังไม่ได้ตั้งค่า Discord Channel"
+        : discordError instanceof Error &&
+            discordError.message === "FILES_TOO_LARGE"
+          ? "ไฟล์แนบต้องไม่เกิน 5 ไฟล์ และรวมไม่เกิน 5 MB"
+          : "ส่งรายละเอียดงานไป Discord ไม่สำเร็จ";
+    redirect(go(editPath, "error", message));
+  }
   const { error } = await getSupabaseAdmin()
     .from("app_project_tasks")
     .update({
@@ -121,7 +195,7 @@ export async function updateProjectTask(id: number, formData: FormData) {
       start_date: parsed.data.startDate || null,
       due_date: parsed.data.dueDate || null,
       note: parsed.data.note || null,
-      images_b64: parsed.data.images,
+      images_b64: [discordMessageUrl],
       updated_at: new Date().toISOString(),
     })
     .eq("id", id);

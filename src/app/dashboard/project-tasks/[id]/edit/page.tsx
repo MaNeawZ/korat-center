@@ -71,7 +71,6 @@ export default async function EditProjectTask({ params, searchParams }: Props) {
             startDate: task.start_date ?? "",
             dueDate: task.due_date ?? "",
             note: task.note ?? "",
-            images: task.images_b64,
           }}
         />
       </section>

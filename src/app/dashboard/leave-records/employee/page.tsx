@@ -12,17 +12,29 @@ type Props = {
 };
 export const dynamic = "force-dynamic";
 
+const thaiMonths = [
+  "มกราคม",
+  "กุมภาพันธ์",
+  "มีนาคม",
+  "เมษายน",
+  "พฤษภาคม",
+  "มิถุนายน",
+  "กรกฎาคม",
+  "สิงหาคม",
+  "กันยายน",
+  "ตุลาคม",
+  "พฤศจิกายน",
+  "ธันวาคม",
+] as const;
+
 function formatDate(value: string) {
-  return new Intl.DateTimeFormat("th-TH", { dateStyle: "long" }).format(
-    new Date(`${value}T00:00:00+07:00`),
-  );
+  const [year, month, day] = value.split("-").map(Number);
+  return `${day} ${thaiMonths[month - 1]} ${year + 543}`;
 }
 
 function formatMonth(value: string) {
-  return new Intl.DateTimeFormat("th-TH", {
-    month: "long",
-    year: "numeric",
-  }).format(new Date(`${value}-01T00:00:00+07:00`));
+  const [year, month] = value.split("-").map(Number);
+  return `${thaiMonths[month - 1]} ${year + 543}`;
 }
 
 function leaveUnits(value: number) {

@@ -140,3 +140,14 @@ export async function getLeaveRecordCount() {
   if (error) throw error;
   return count ?? 0;
 }
+
+export async function getLatestLeaveRecordImport() {
+  const { data, error } = await getSupabaseAdmin()
+    .from("app_leave_records")
+    .select("imported_at")
+    .order("imported_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.imported_at ?? null;
+}

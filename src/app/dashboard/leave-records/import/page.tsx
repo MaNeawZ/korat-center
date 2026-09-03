@@ -2,22 +2,41 @@ import { Notification } from "@/app/notification";
 import { uploadLeaveRecords } from "@/app/leave-record-actions";
 import { requireUser } from "@/lib/auth";
 import { requirePageAccess } from "@/lib/page-access";
-import { getLeaveRecordCount } from "@/lib/leave-records";
+import {
+  getLatestLeaveRecordImport,
+  getLeaveRecordCount,
+} from "@/lib/leave-records";
 
 type Props = { searchParams: Promise<{ success?: string; error?: string }> };
 export const dynamic = "force-dynamic";
+
+function formatLatestImport(value: string | null) {
+  if (!value) return null;
+
+  return new Intl.DateTimeFormat("th-TH", {
+    dateStyle: "long",
+    timeStyle: "short",
+    timeZone: "Asia/Bangkok",
+  }).format(new Date(value));
+}
 
 export default async function ImportLeaveRecords({ searchParams }: Props) {
   const actor = await requireUser();
   await requirePageAccess(actor, "leave_import");
   const params = await searchParams;
   let total = 0;
+  let latestImport: string | null = null;
   let tableReady = true;
   try {
-    total = await getLeaveRecordCount();
+    [total, latestImport] = await Promise.all([
+      getLeaveRecordCount(),
+      getLatestLeaveRecordImport(),
+    ]);
   } catch {
     tableReady = false;
   }
+
+  const latestImportLabel = formatLatestImport(latestImport);
 
   return (
     <main className="shell">
@@ -31,9 +50,22 @@ export default async function ImportLeaveRecords({ searchParams }: Props) {
             อัตโนมัติ
           </p>
         </div>
-        <div className="counter">
-          <strong>{tableReady ? total : "—"}</strong>
-          <span>ข้อมูลในระบบ</span>
+        <div className="leave-import-stats">
+          <div className="latest-import">
+            <span className="latest-import-dot" aria-hidden="true" />
+            <div>
+              <span>อัปโหลดข้อมูลล่าสุด</span>
+              <strong>
+                {tableReady
+                  ? latestImportLabel ?? "ยังไม่เคยอัปโหลดข้อมูล"
+                  : "ไม่สามารถตรวจสอบได้"}
+              </strong>
+            </div>
+          </div>
+          <div className="counter">
+            <strong>{tableReady ? total : "—"}</strong>
+            <span>ข้อมูลในระบบ</span>
+          </div>
         </div>
       </header>
       <section className="panel dark-panel">

@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { SignJWT, jwtVerify } from "jose";
@@ -15,9 +16,9 @@ export async function createSession(user:AuthUser) {
   (await cookies()).set(COOKIE, token, { httpOnly:true, secure:process.env.NODE_ENV==="production", sameSite:"lax", path:"/", maxAge:60*60*8 });
 }
 export async function clearSession() { (await cookies()).delete(COOKIE); }
-export async function getSession(): Promise<AuthUser|null> {
+export const getSession = cache(async (): Promise<AuthUser | null> => {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   try { return (await jwtVerify(token, secret())).payload as unknown as AuthUser; } catch { return null; }
-}
+});
 export async function requireUser() { const user=await getSession(); if(!user) redirect("/?error=กรุณาเข้าสู่ระบบ"); return user; }

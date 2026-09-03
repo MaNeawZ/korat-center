@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { isWorkspaceUser } from "@/lib/access";
@@ -42,7 +43,9 @@ const defaults: Record<string, PageKey[]> = {
   normal: ["project_tasks"],
 };
 
-export async function getAllowedPageKeys(user: AuthUser): Promise<PageKey[]> {
+export const getAllowedPageKeys = cache(async (
+  user: AuthUser,
+): Promise<PageKey[]> => {
   if (isWorkspaceUser(user.username)) return [...pageKeys];
   const db = getSupabaseAdmin();
   const [
@@ -69,7 +72,7 @@ export async function getAllowedPageKeys(user: AuthUser): Promise<PageKey[]> {
     else allowed.delete(row.page_key as PageKey);
   }
   return [...allowed];
-}
+});
 
 export async function hasPageAccess(user: AuthUser, pageKey: PageKey) {
   return (await getAllowedPageKeys(user)).includes(pageKey);

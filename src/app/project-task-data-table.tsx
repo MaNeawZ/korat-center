@@ -14,7 +14,6 @@ type SortKey =
   | "status"
   | "start_date"
   | "due_date"
-  | "note"
   | "images";
 const PAGE_SIZE = 10;
 const priorityLabels = {
@@ -43,6 +42,15 @@ const collator = new Intl.Collator("th", {
   sensitivity: "base",
 });
 
+function discordAppUrl(webUrl: string) {
+  const match = webUrl.match(
+    /^https:\/\/discord\.com\/channels\/([^/]+)\/([^/]+)\/([^/]+)$/,
+  );
+  return match
+    ? `discord://-/channels/${match[1]}/${match[2]}/${match[3]}`
+    : webUrl;
+}
+
 export function ProjectTaskDataTable({
   tasks,
   currentUserId,
@@ -68,7 +76,11 @@ export function ProjectTaskDataTable({
         task.start_date ?? "",
         task.due_date ?? "",
         task.note ?? "",
-        `${task.images_b64.length} รูป`,
+        task.images_b64.some((value) =>
+          value.startsWith("https://discord.com/channels/"),
+        )
+          ? "รายละเอียด Discord"
+          : `${task.images_b64.length} รูป`,
       ]
         .join(" ")
         .toLocaleLowerCase("th")
@@ -143,14 +155,20 @@ export function ProjectTaskDataTable({
               <th>{heading("status", "สถานะ")}</th>
               <th>{heading("start_date", "เริ่มวันที่")}</th>
               <th>{heading("due_date", "สิ้นสุดวันที่")}</th>
-              <th>{heading("note", "หมายเหตุ")}</th>
-              <th>{heading("images", "รูปภาพ")}</th>
+              <th>{heading("images", "รายละเอียด")}</th>
               <th>จัดการ</th>
             </tr>
           </thead>
           <tbody>
             {visibleRows.length ? (
-              visibleRows.map((task) => (
+              visibleRows.map((task) => {
+                const discordMessageUrl = task.images_b64.find((value) =>
+                  value.startsWith("https://discord.com/channels/"),
+                );
+                const legacyImages = task.images_b64.filter((value) =>
+                  value.startsWith("data:image/"),
+                );
+                return (
                 <tr key={task.id}>
                   <td>
                     <strong className="employee-id">{task.case_code}</strong>
@@ -169,18 +187,40 @@ export function ProjectTaskDataTable({
                   </td>
                   <td>{task.start_date || "—"}</td>
                   <td>{task.due_date || "—"}</td>
-                  <td className="table-long-text">{task.note || "—"}</td>
                   <td>
                     <div className="task-table-images">
-                      {task.images_b64.slice(0, 3).map((image, index) => (
+                      {discordMessageUrl ? (
+                        <div className="discord-detail-actions">
+                          <a
+                            className="table-edit-link discord-detail-link"
+                            href={discordAppUrl(discordMessageUrl)}
+                          >
+                            ดูรายละเอียดในแอป
+                          </a>
+                          <a
+                            className="discord-web-fallback"
+                            href={discordMessageUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            title="เปิดผ่านเว็บ"
+                          >
+                            เว็บ ↗
+                          </a>
+                        </div>
+                      ) : legacyImages.length ? (
+                        <>
+                      {legacyImages.slice(0, 3).map((image, index) => (
                         <a href={image} target="_blank" key={index}>
                           <img src={image} alt={`รูป ${index + 1}`} />
                         </a>
                       ))}
-                      {task.images_b64.length > 3 && (
-                        <span>+{task.images_b64.length - 3}</span>
+                      {legacyImages.length > 3 && (
+                        <span>+{legacyImages.length - 3}</span>
                       )}
-                      {task.images_b64.length === 0 && "—"}
+                        </>
+                      ) : (
+                        "—"
+                      )}
                     </div>
                   </td>
                   <td>
@@ -201,10 +241,11 @@ export function ProjectTaskDataTable({
                     </div>
                   </td>
                 </tr>
-              ))
+                );
+              })
             ) : (
               <tr>
-                <td className="table-empty" colSpan={10}>
+                <td className="table-empty" colSpan={9}>
                   ไม่พบงานที่ตรงกับการค้นหา
                 </td>
               </tr>

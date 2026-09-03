@@ -1875,6 +1875,28 @@ textarea:focus {
   margin-right: -7px;
   border: 2px solid #fff;
 }
+.task-table-images .discord-detail-link {
+  width: auto;
+  height: auto;
+  margin: 0;
+  border: 0;
+  white-space: nowrap;
+}
+.discord-detail-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.task-table-images .discord-web-fallback {
+  width: auto;
+  height: auto;
+  margin: 0;
+  border: 0;
+  color: var(--muted);
+  font-size: 10px;
+  text-decoration: underline;
+  white-space: nowrap;
+}
 .task-table-images span {
   margin-left: 11px;
   font-size: 10px;

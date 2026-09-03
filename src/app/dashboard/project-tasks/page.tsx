@@ -47,7 +47,7 @@ export default async function ProjectTasks({ searchParams }: Props) {
           <p className="eyebrow">PROJECT TASK TRACKER</p>
           <h1>งานในโปรเจกต์</h1>
           <p className="subtitle">
-            ติดตามงาน เคส ผู้รับผิดชอบ สถานะ กำหนดเวลา และรูปภาพประกอบ
+            ติดตามงาน เคส ผู้รับผิดชอบ สถานะ และเปิดรายละเอียดจาก Discord
           </p>
         </div>
         <div className="counter">
@@ -85,7 +85,6 @@ export default async function ProjectTasks({ searchParams }: Props) {
                 startDate: "",
                 dueDate: "",
                 note: "",
-                images: [],
               }}
             />
           </section>

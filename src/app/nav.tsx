@@ -7,6 +7,13 @@ import { isWorkspaceUser } from "@/lib/access";
 import { pageCatalog } from "@/lib/page-catalog";
 
 const items = [
+  {
+    key: "portfolio",
+    href: "/dashboard/portfolio",
+    label: "จัดการ Portfolio",
+    icon: "PF",
+    exact: false,
+  },
   ...pageCatalog.map((page) => ({
     ...page,
     exact: page.key === "users" || page.key === "leave_dashboard",
@@ -75,7 +82,7 @@ export function Nav({
         <nav className="sidebar-nav">
           {items
             .filter((item) =>
-              item.key === "permissions"
+              item.key === "permissions" || item.key === "portfolio"
                 ? owner
                 : allowedPages.includes(item.key),
             )

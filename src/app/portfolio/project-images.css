@@ -1,0 +1,10 @@
+.portfolio-images { margin: 20px 0; min-width: 0; }
+.portfolio-images-upload { display: grid; gap: 10px; font-size: 14px; }
+.portfolio-images-upload small { opacity: .75; }
+.portfolio-images-upload input { max-width: 100%; }
+.portfolio-images-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; margin-top: 14px; }
+.portfolio-images-grid figure { margin: 0; min-width: 0; }
+.portfolio-images-grid img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; }
+.portfolio-images-grid button { margin-top: 6px; padding: 5px 10px; border-radius: 5px; border: 1px solid #b88383; color: #a93325; background: #fff; cursor: pointer; }
+.portfolio-images-grid button:disabled { opacity: .5; cursor: wait; }
+.portfolio-images-status { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }

@@ -1,0 +1,14 @@
+.portfolio-manager > section { margin-bottom: 28px; }
+.portfolio-manager .portfolio-form { display: grid; gap: 16px; margin-top: 20px; }
+.portfolio-manager .portfolio-form label { display: grid; gap: 8px; font-size: 14px; }
+.portfolio-manager .portfolio-form :is(input, textarea) { width: 100%; min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); font: inherit; }
+.portfolio-manager .portfolio-form textarea { resize: vertical; }
+.portfolio-manager .portfolio-form small { color: var(--muted); }
+.portfolio-manager .portfolio-button { justify-self: start; padding: 12px 20px; border: 0; border-radius: 8px; background: var(--indigo); color: white; cursor: pointer; font: inherit; }
+.portfolio-manager .portfolio-button:disabled { opacity: .6; cursor: wait; }
+.portfolio-manager .portfolio-error { color: #a93325; }
+.portfolio-manager .portfolio-success { color: #1f6b48; }
+.portfolio-manager summary { cursor: pointer; color: var(--indigo); margin-top: 20px; }
+.portfolio-manager :is(h3, .portfolio-manager-description, .muted) { overflow-wrap: anywhere; }
+.portfolio-manager-description { white-space: pre-wrap; }
+.portfolio-manager :is(input, textarea, button, summary):focus-visible { outline: 2px solid var(--indigo); outline-offset: 3px; }

@@ -26,6 +26,7 @@ const url = (path: string, type: "success" | "error", message: string) =>
   `${path}?${type}=${encodeURIComponent(message)}`;
 
 export async function login(formData: FormData) {
+  const returnToPortfolio = formData.get("next") === "/portfolio";
   const username = String(formData.get("username") ?? "")
       .trim()
       .toLowerCase(),
@@ -36,7 +37,7 @@ export async function login(formData: FormData) {
     .eq("username", username)
     .maybeSingle();
   if (error || !data || !(await compare(password, data.password_hash)))
-    redirect(url("/", "error", "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง"));
+    redirect(url("/", "error", "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง") + (returnToPortfolio ? "&next=/portfolio" : ""));
   const user = {
     id: data.id,
     name: data.name,
@@ -46,6 +47,7 @@ export async function login(formData: FormData) {
     image_b64: data.image_b64,
   };
   await createSession(user);
+  if (returnToPortfolio) redirect("/portfolio");
   redirect(await getLandingPageHref(user));
 }
 export async function logout() {

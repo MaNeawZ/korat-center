@@ -2,10 +2,10 @@ import { redirect } from "next/navigation";
 import { login } from "@/app/actions";
 import { Notification } from "@/app/notification";
 import { getSession } from "@/lib/auth";
-type Props = { searchParams: Promise<{ error?: string }> };
+type Props = { searchParams: Promise<{ error?: string; next?: string }> };
 export default async function Login({ searchParams }: Props) {
-  if (await getSession()) redirect("/dashboard");
-  const { error } = await searchParams;
+  const { error, next } = await searchParams;
+  if (await getSession()) redirect(next === "/portfolio" ? "/portfolio" : "/dashboard");
   return (
     <main className="login-page">
       <Notification error={error} />
@@ -28,6 +28,7 @@ export default async function Login({ searchParams }: Props) {
           <p className="muted">เข้าสู่ระบบด้วยชื่อผู้ใช้และรหัสผ่าน</p>
         </div>
         <form action={login} className="stack-form">
+          <input type="hidden" name="next" value={next === "/portfolio" ? "/portfolio" : ""} />
           <label>
             ชื่อผู้ใช้
             <input

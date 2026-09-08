@@ -28,7 +28,7 @@ export default async function PortfolioManager() {
       {result.failed ? (
         <section className="panel" role="alert">
           <h2>โหลดผลงานไม่สำเร็จ</h2>
-          <p>กรุณาลองใหม่อีกครั้ง หากยังไม่ได้ตั้งค่าฐานข้อมูล ให้รัน migration 013_portfolio.sql และ 014_portfolio_images.sql ใน Supabase</p>
+          <p>กรุณาลองใหม่อีกครั้ง หากยังไม่ได้ตั้งค่าฐานข้อมูล ให้รัน migration 013_portfolio.sql, 014_portfolio_images.sql, 015_portfolio_image_blur.sql และ 016_portfolio_blur_level.sql ใน Supabase ตามลำดับ</p>
         </section>
       ) : (
         <>

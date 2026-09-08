@@ -1,10 +1,11 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
+import type { PortfolioProject } from "@/lib/portfolio";
 import "./project-carousel.css";
 
 export function ProjectCarousel({ images, title }: {
-  images: { id: string; url: string }[];
+  images: PortfolioProject["images"];
   title: string;
 }) {
   const viewport = useRef<HTMLDivElement>(null);
@@ -43,7 +44,7 @@ export function ProjectCarousel({ images, title }: {
           onClick={() => { setExpanded(index); dialog.current?.showModal(); }}
           aria-label={`ขยายรูป ${title} รูปที่ ${index + 1}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={image.url} alt={`${title} — รูปที่ ${index + 1}`} loading="lazy" draggable={false} />
+          <img style={{ filter: `blur(${image.blur_level}px)` }} src={image.url} alt={`${title} — รูปที่ ${index + 1}`} loading="lazy" draggable={false} />
         </button>
       </div>)}
     </div>
@@ -63,7 +64,7 @@ export function ProjectCarousel({ images, title }: {
       <div className="project-lightbox-content">
         <header><span>{title}</span><button type="button" autoFocus aria-label="ปิดรูปขนาดใหญ่" onClick={() => dialog.current?.close()}>×</button></header>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={images[expanded].url} alt={`${title} — รูปที่ ${expanded + 1}`} />
+        <img style={{ filter: `blur(${images[expanded].blur_level}px)` }} src={images[expanded].url} alt={`${title} — รูปที่ ${expanded + 1}`} />
         <div className="project-carousel-controls">
           {images.length > 1 && <button type="button" aria-label="รูปก่อนหน้า" disabled={expanded === 0} onClick={() => setExpanded(current => current - 1)}>←</button>}
           <span aria-live="polite" aria-atomic="true">{expanded + 1} / {images.length}</span>

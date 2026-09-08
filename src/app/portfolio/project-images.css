@@ -8,3 +8,7 @@
 .portfolio-images-grid button { margin-top: 6px; padding: 5px 10px; border-radius: 5px; border: 1px solid #b88383; color: #a93325; background: #fff; cursor: pointer; }
 .portfolio-images-grid button:disabled { opacity: .5; cursor: wait; }
 .portfolio-images-status { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+.portfolio-images-grid figure > a { display: block; overflow: hidden; border-radius: 8px; }
+.portfolio-image-blur-control { display: grid; gap: 8px; margin-top: 10px; font-size: 13px; }
+.portfolio-image-blur-control input { width: 100%; min-width: 0; accent-color: #4353b7; cursor: pointer; }
+.portfolio-image-blur-control small { font-size: 11px; }

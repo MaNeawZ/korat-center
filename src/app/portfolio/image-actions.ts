@@ -49,3 +49,14 @@ export async function removePortfolioImage(id: string) {
   if (storageError) return { error: "นำรูปออกจากผลงานแล้ว แต่ล้างไฟล์ใน Storage ไม่สำเร็จ" };
   return { success: true };
 }
+
+export async function setPortfolioImageBlur(id: string, level: number) {
+  if (!(await canEditPortfolio())) return { error: "คุณไม่มีสิทธิ์จัดการรูปภาพ" };
+  if (typeof id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) || !Number.isInteger(level) || level < 0 || level > 40)
+    return { error: "ข้อมูลรูปภาพไม่ถูกต้อง" };
+  const { data, error } = await getSupabaseAdmin().from("app_portfolio_images")
+    .update({ is_blurred: level > 0, blur_level: level }).eq("id", id).select("id").maybeSingle();
+  if (error || !data) return { error: "บันทึกการเบลอไม่สำเร็จ กรุณาลองอีกครั้ง" };
+  refreshPortfolio();
+  return { success: true };
+}

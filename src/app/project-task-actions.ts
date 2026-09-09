@@ -66,6 +66,7 @@ async function notifyDiscord(
   formData: FormData,
   data: z.infer<typeof schema>,
   submittedBy: string,
+  previousStatus?: string,
 ) {
   const files = getFiles(formData);
   const context = await getDiscordContext(data.projectId, data.assigneeId);
@@ -75,6 +76,7 @@ async function notifyDiscord(
     workType: data.workType,
     priority: data.priority,
     status: data.status,
+    previousStatus,
     note: data.note,
     startDate: data.startDate,
     dueDate: data.dueDate,
@@ -169,19 +171,10 @@ export async function updateProjectTask(id: number, formData: FormData) {
     redirect(go(editPath, "error", "คุณไม่ได้เป็นสมาชิกโปรเจกต์นี้"));
   if (!(await isProjectMember(parsed.data.projectId, parsed.data.assigneeId)))
     redirect(go(editPath, "error", "ผู้รับผิดชอบไม่ได้เป็นสมาชิกโปรเจกต์"));
-  let discordMessageUrl: string;
   try {
-    discordMessageUrl = await notifyDiscord(formData, parsed.data, actor.name);
-  } catch (discordError) {
-    const message =
-      discordError instanceof Error &&
-      discordError.message === "DISCORD_WEBHOOK_NOT_CONFIGURED"
-        ? "โปรเจกต์นี้ยังไม่ได้ตั้งค่า Discord Channel"
-        : discordError instanceof Error &&
-            discordError.message === "FILES_TOO_LARGE"
-          ? "ไฟล์แนบต้องไม่เกิน 5 ไฟล์ และรวมไม่เกิน 5 MB"
-          : "ส่งรายละเอียดงานไป Discord ไม่สำเร็จ";
-    redirect(go(editPath, "error", message));
+    getFiles(formData);
+  } catch {
+    redirect(go(editPath, "error", "ไฟล์แนบต้องไม่เกิน 5 ไฟล์ และรวมไม่เกิน 5 MB"));
   }
   const { error } = await getSupabaseAdmin()
     .from("app_project_tasks")
@@ -195,11 +188,31 @@ export async function updateProjectTask(id: number, formData: FormData) {
       start_date: parsed.data.startDate || null,
       due_date: parsed.data.dueDate || null,
       note: parsed.data.note || null,
-      images_b64: [discordMessageUrl],
       updated_at: new Date().toISOString(),
     })
     .eq("id", id);
   if (error) redirect(go(editPath, "error", "แก้ไขงานไม่สำเร็จ"));
+  const target = `${path}?project=${parsed.data.projectId}`;
+  let discordMessageUrl: string;
+  try {
+    discordMessageUrl = await notifyDiscord(
+      formData,
+      parsed.data,
+      actor.name,
+      task.status !== parsed.data.status ? task.status : undefined,
+    );
+  } catch {
+    revalidatePath(path);
+    redirect(go(target, "error", "บันทึกงานแล้ว แต่ส่งแจ้งเตือนไป Discord ไม่สำเร็จ"));
+  }
+  const { error: linkError } = await getSupabaseAdmin()
+    .from("app_project_tasks")
+    .update({ images_b64: [discordMessageUrl, ...task.images_b64] })
+    .eq("id", id);
+  if (linkError) {
+    revalidatePath(path);
+    redirect(go(target, "error", "บันทึกงานและแจ้ง Discord แล้ว แต่บันทึกลิงก์ข้อความไม่สำเร็จ"));
+  }
   revalidatePath(path);
   redirect(
     go(

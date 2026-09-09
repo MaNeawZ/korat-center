@@ -61,12 +61,14 @@ export function ProjectTaskDataTable({
   canEditAll: boolean;
 }) {
   const [query, setQuery] = useState("");
+  const [onlyMine, setOnlyMine] = useState(false);
   const [sortKey, setSortKey] = useState<SortKey>("case_code");
   const [direction, setDirection] = useState<"asc" | "desc">("asc");
   const [page, setPage] = useState(1);
   const rows = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase("th");
     const filtered = tasks.filter((task) =>
+      (!onlyMine || task.assignee_id === currentUserId) &&
       [
         task.case_code,
         workTypeLabels[task.work_type],
@@ -103,7 +105,7 @@ export function ProjectTaskDataTable({
           : collator.compare(String(left), String(right));
       return direction === "asc" ? result : -result;
     });
-  }, [tasks, query, sortKey, direction]);
+  }, [tasks, query, sortKey, direction, onlyMine, currentUserId]);
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const safePage = Math.min(page, pageCount);
   const visibleRows = rows.slice(
@@ -131,6 +133,17 @@ export function ProjectTaskDataTable({
   return (
     <div className="data-table-panel">
       <div className="data-table-toolbar">
+        <button
+          type="button"
+          className={`button${onlyMine ? "" : " secondary"}`}
+          aria-pressed={onlyMine}
+          onClick={() => {
+            setOnlyMine((value) => !value);
+            setPage(1);
+          }}
+        >
+          {onlyMine ? "✓ งานของฉัน" : "งานของฉัน"}
+        </button>
         <label className="table-search">
           <span className="sr-only">ค้นหางานในโปรเจกต์</span>
           <input

@@ -6,6 +6,7 @@ type DiscordTaskPayload = {
   workType: string;
   priority: string;
   status: string;
+  previousStatus?: string;
   assigneeName: string;
   note: string;
   startDate: string;
@@ -18,6 +19,42 @@ const webhookByProject: Record<string, string | undefined> = {
   chapanakij: process.env.DISCORD_WEBHOOK_CHAPANAKIJ,
   watmangkorn: process.env.DISCORD_WEBHOOK_WATMANGKORN,
 };
+
+const statusStyles: Record<string, { label: string; color: number }> = {
+  todo: { label: "⚪ รอดำเนินการ", color: 0x64748b },
+  in_progress: { label: "🔵 กำลังดำเนินการ", color: 0x3b82f6 },
+  blocked: { label: "🟠 ติดปัญหา", color: 0xf59e0b },
+  done: { label: "🟢 เสร็จเรียบร้อย", color: 0x22c55e },
+};
+const priorityLabels: Record<string, string> = {
+  low: "🌱 ต่ำ",
+  medium: "🔸 ปานกลาง",
+  high: "🔶 สูง",
+  urgent: "🚨 ด่วนที่สุด",
+};
+const workTypeLabels: Record<string, string> = {
+  feature: "✨ เพิ่มฟีเจอร์",
+  fix_code: "🛠️ แก้ไขโค้ด",
+  edit_data: "📝 แก้ไขข้อมูล",
+  optimize: "⚡ ปรับประสิทธิภาพ",
+  etc: "📌 อื่น ๆ",
+};
+
+function displayDate(value: string) {
+  if (!value) return "ยังไม่ระบุ";
+  const date = new Date(`${value}T00:00:00+07:00`);
+  if (Number.isNaN(date.getTime())) return value.slice(0, 100);
+  return new Intl.DateTimeFormat("th-TH", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Bangkok",
+  }).format(date);
+}
+
+function displayText(value: string) {
+  return value.trim().slice(0, 200).replace(/([\\`*_~|>\[\]])/g, "\\$1") || "ยังไม่ระบุ";
+}
 
 function getWebhookUrl(projectName: string) {
   const key = projectName.trim().toLowerCase().replace(/^project\s+/, "");
@@ -37,6 +74,14 @@ function getWebhookUrl(projectName: string) {
 
 export async function sendProjectTaskToDiscord(payload: DiscordTaskPayload) {
   const webhookUrl = getWebhookUrl(payload.projectName);
+  const status = statusStyles[payload.status] ?? statusStyles.todo;
+  const statusChanged = Boolean(
+    payload.previousStatus && payload.previousStatus !== payload.status,
+  );
+  const previousStatus = payload.previousStatus
+    ? statusStyles[payload.previousStatus]?.label ?? displayText(payload.previousStatus)
+    : "";
+  const note = payload.note.trim();
   const body = new FormData();
   body.set(
     "payload_json",
@@ -45,18 +90,29 @@ export async function sendProjectTaskToDiscord(payload: DiscordTaskPayload) {
       allowed_mentions: { parse: [] },
       embeds: [
         {
-          title: `${payload.caseCode} · ${payload.projectName}`,
-          description: payload.note.slice(0, 4000) || "ไม่ได้ระบุรายละเอียด",
-          color: payload.priority === "urgent" ? 0xc0392b : 0x4353b7,
+          author: { name: `📂 ${payload.projectName.trim()}`.slice(0, 256) },
+          title: `${statusChanged ? "🔄 อัปเดตสถานะ" : "📋 รายละเอียดงาน"} • ${payload.caseCode}`.slice(0, 256),
+          description: statusChanged
+            ? `${previousStatus}  →  **${status.label}**`
+            : `**${status.label}**`,
+          color: status.color,
           fields: [
-            { name: "ประเภทงาน", value: payload.workType, inline: true },
-            { name: "Priority", value: payload.priority, inline: true },
-            { name: "สถานะ", value: payload.status, inline: true },
-            { name: "ผู้รับผิดชอบ", value: payload.assigneeName, inline: true },
-            { name: "วันเริ่ม", value: payload.startDate || "—", inline: true },
-            { name: "กำหนดเสร็จ", value: payload.dueDate || "—", inline: true },
-            { name: "บันทึกโดย", value: payload.submittedBy, inline: false },
+            { name: "👤 ผู้รับผิดชอบ", value: displayText(payload.assigneeName), inline: true },
+            { name: "ประเภทงาน", value: workTypeLabels[payload.workType] ?? displayText(payload.workType), inline: true },
+            { name: "ความสำคัญ", value: priorityLabels[payload.priority] ?? displayText(payload.priority), inline: true },
+            { name: "🗓️ วันเริ่ม", value: displayDate(payload.startDate), inline: true },
+            { name: "⏰ กำหนดส่ง", value: displayDate(payload.dueDate), inline: true },
+            { name: "✍️ บันทึกโดย", value: displayText(payload.submittedBy), inline: true },
+            {
+              name: "📝 รายละเอียด / หมายเหตุ",
+              value: note.length > 950 ? `${note.slice(0, 950)}\n… (ตัดข้อความบางส่วน ดูฉบับเต็มในระบบ)` : note || "ไม่ได้ระบุรายละเอียด",
+              inline: false,
+            },
+            ...(payload.files.length
+              ? [{ name: "📎 ไฟล์แนบ", value: `${payload.files.length} ไฟล์ • ดูไฟล์ที่แนบมากับข้อความนี้`, inline: false }]
+              : []),
           ],
+          footer: { text: "TeamSpace • ติดตามงานในโปรเจกต์" },
           timestamp: new Date().toISOString(),
         },
       ],

@@ -8,6 +8,7 @@ type DiscordTaskPayload = {
   status: string;
   previousStatus?: string;
   assigneeName: string;
+  assigneeDiscordUserId?: string | null;
   note: string;
   startDate: string;
   dueDate: string;
@@ -82,12 +83,20 @@ export async function sendProjectTaskToDiscord(payload: DiscordTaskPayload) {
     ? statusStyles[payload.previousStatus]?.label ?? displayText(payload.previousStatus)
     : "";
   const note = payload.note.trim();
+  const discordUserId = payload.assigneeDiscordUserId?.trim();
+  const mentionId = discordUserId && /^[0-9]{17,20}$/.test(discordUserId)
+    ? discordUserId
+    : undefined;
+  const assignee = mentionId
+    ? `<@${mentionId}> · ${displayText(payload.assigneeName)}`
+    : displayText(payload.assigneeName);
   const body = new FormData();
   body.set(
     "payload_json",
     JSON.stringify({
-      username: "TeamSpace Project Tasks",
-      allowed_mentions: { parse: [] },
+      username: "งานมาละโว้ย",
+      content: mentionId ? `👤 ผู้รับผิดชอบ: <@${mentionId}>` : undefined,
+      allowed_mentions: { parse: [], users: mentionId ? [mentionId] : [] },
       embeds: [
         {
           author: { name: `📂 ${payload.projectName.trim()}`.slice(0, 256) },
@@ -97,7 +106,7 @@ export async function sendProjectTaskToDiscord(payload: DiscordTaskPayload) {
             : `**${status.label}**`,
           color: status.color,
           fields: [
-            { name: "👤 ผู้รับผิดชอบ", value: displayText(payload.assigneeName), inline: true },
+            { name: "👤 ผู้รับผิดชอบ", value: assignee, inline: true },
             { name: "ประเภทงาน", value: workTypeLabels[payload.workType] ?? displayText(payload.workType), inline: true },
             { name: "ความสำคัญ", value: priorityLabels[payload.priority] ?? displayText(payload.priority), inline: true },
             { name: "🗓️ วันเริ่ม", value: displayDate(payload.startDate), inline: true },

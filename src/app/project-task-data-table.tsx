@@ -73,7 +73,7 @@ export function ProjectTaskDataTable({
         task.case_code,
         workTypeLabels[task.work_type],
         priorityLabels[task.priority],
-        task.app_users?.name ?? task.assignee_id,
+        task.app_users?.name ?? (task.assignee_id === null ? "รอผู้รับผิดชอบ" : task.assignee_id),
         statusLabels[task.status],
         task.start_date ?? "",
         task.due_date ?? "",
@@ -92,7 +92,7 @@ export function ProjectTaskDataTable({
       const value = (task: ProjectTask): string | number => {
         if (sortKey === "priority") return priorityRank[task.priority];
         if (sortKey === "assignee")
-          return task.app_users?.name ?? task.assignee_id;
+          return task.app_users?.name ?? (task.assignee_id === null ? "รอผู้รับผิดชอบ" : task.assignee_id);
         if (sortKey === "status") return statusRank[task.status];
         if (sortKey === "images") return task.images_b64.length;
         return task[sortKey] ?? "";
@@ -192,7 +192,7 @@ export function ProjectTaskDataTable({
                       {priorityLabels[task.priority]}
                     </span>
                   </td>
-                  <td>{task.app_users?.name ?? `#${task.assignee_id}`}</td>
+                  <td>{task.app_users?.name ?? (task.assignee_id === null ? "รอผู้รับผิดชอบ" : `#${task.assignee_id}`)}</td>
                   <td>
                     <span className={`task-status ${task.status}`}>
                       {statusLabels[task.status]}

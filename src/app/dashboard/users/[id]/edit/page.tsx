@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DiscordUserIdField } from "@/app/discord-user-id-field";
 import { notFound, redirect } from "next/navigation";
 import { updateUser } from "@/app/actions";
 import { ImagePicker } from "@/app/image-picker";
@@ -83,6 +84,7 @@ export default async function Edit({ params, searchParams }: Props) {
               </select>
             </label>
           )}
+          <DiscordUserIdField defaultValue={user.discord_user_id ?? ""} />
           <ImagePicker defaultValue={user.image_b64 ?? ""} />
           <div className="form-actions">
             <Link className="button secondary" href="/dashboard">

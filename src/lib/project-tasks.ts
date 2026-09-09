@@ -10,7 +10,7 @@ export type ProjectTask = {
   case_code: string;
   work_type: "feature" | "fix_code" | "edit_data" | "optimize" | "etc";
   priority: "low" | "medium" | "high" | "urgent";
-  assignee_id: number;
+  assignee_id: number | null;
   status: "todo" | "in_progress" | "blocked" | "done";
   start_date: string | null;
   due_date: string | null;

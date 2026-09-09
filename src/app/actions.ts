@@ -21,6 +21,7 @@ const schema = z.object({
   email: z.email().trim().toLowerCase().max(191),
   role: z.enum(roles),
   image: z.string().max(2_000_000),
+  discordUserId: z.string().trim().regex(/^(?:[0-9]{17,20})?$/),
 });
 const url = (path: string, type: "success" | "error", message: string) =>
   `${path}?${type}=${encodeURIComponent(message)}`;
@@ -68,6 +69,7 @@ export async function createUser(formData: FormData) {
     username: formData.get("username"),
     email: formData.get("email"),
     role: formData.get("role"),
+    discordUserId: formData.get("discord_user_id") ?? "",
     image: formData.get("image_b64") ?? "",
   });
   const password = String(formData.get("password") ?? "");
@@ -94,6 +96,7 @@ export async function createUser(formData: FormData) {
       role: parsed.data.role,
       password_hash: await hash(password, 12),
       image_b64: parsed.data.image || null,
+      discord_user_id: parsed.data.discordUserId || null,
       updated_at: new Date().toISOString(),
     });
   if (error)
@@ -120,6 +123,7 @@ export async function updateUser(id: number, formData: FormData) {
     username: formData.get("username"),
     email: formData.get("email"),
     role: requestedRole,
+    discordUserId: formData.get("discord_user_id") ?? target.discord_user_id ?? "",
     image: formData.get("image_b64") ?? "",
   });
   const password = String(formData.get("password") ?? "");
@@ -149,6 +153,7 @@ export async function updateUser(id: number, formData: FormData) {
     email: parsed.data.email,
     role: parsed.data.role,
     image_b64: parsed.data.image || null,
+    discord_user_id: parsed.data.discordUserId || null,
     updated_at: new Date().toISOString(),
   };
   if (password) updates.password_hash = await hash(password, 12);

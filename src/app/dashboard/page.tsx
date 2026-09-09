@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DiscordUserIdField } from "@/app/discord-user-id-field";
 import { createUser, deleteUser } from "@/app/actions";
 import { DeleteButton } from "@/app/delete-button";
 import { ImagePicker } from "@/app/image-picker";
@@ -83,6 +84,7 @@ export default async function Dashboard({ searchParams }: Props) {
                 )}
               </select>
             </label>
+            <DiscordUserIdField />
             <ImagePicker />
             <button className="button primary" type="submit">
               + เพิ่มผู้ใช้

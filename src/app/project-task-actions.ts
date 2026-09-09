@@ -21,7 +21,10 @@ const schema = z.object({
   caseCode: z.string().trim().min(1).max(100),
   workType: z.enum(["feature", "fix_code", "edit_data", "optimize", "etc"]),
   priority: z.enum(["low", "medium", "high", "urgent"]),
-  assigneeId: z.coerce.number().int().positive(),
+  assigneeId: z.union([
+    z.literal("unassigned").transform(() => null),
+    z.coerce.number().int().positive(),
+  ]),
   status: z.enum(["todo", "in_progress", "blocked", "done"]),
   startDate: z.string().max(10),
   dueDate: z.string().max(10),
@@ -52,14 +55,20 @@ function getFiles(formData: FormData) {
   return files;
 }
 
-async function getDiscordContext(projectId: number, assigneeId: number) {
+async function getDiscordContext(projectId: number, assigneeId: number | null) {
   const db = getSupabaseAdmin();
   const [{ data: project }, { data: assignee }] = await Promise.all([
     db.from("app_projects").select("name").eq("id", projectId).single(),
-    db.from("app_users").select("name").eq("id", assigneeId).single(),
+    assigneeId === null
+      ? Promise.resolve({ data: { name: "รอผู้รับผิดชอบ", discord_user_id: null } })
+      : db.from("app_users").select("name,discord_user_id").eq("id", assigneeId).single(),
   ]);
   if (!project || !assignee) throw new Error("DISCORD_CONTEXT_NOT_FOUND");
-  return { projectName: project.name, assigneeName: assignee.name };
+  return {
+    projectName: project.name,
+    assigneeName: assignee.name,
+    assigneeDiscordUserId: assignee.discord_user_id,
+  };
 }
 
 async function notifyDiscord(
@@ -92,7 +101,7 @@ export async function createProjectTask(formData: FormData) {
     redirect(go(path, "error", "กรุณากรอกข้อมูลงานให้ถูกต้อง"));
   if (!(await canAccessProject(actor, parsed.data.projectId)))
     redirect(go(path, "error", "คุณไม่ได้เป็นสมาชิกโปรเจกต์นี้"));
-  if (!(await isProjectMember(parsed.data.projectId, parsed.data.assigneeId)))
+  if (parsed.data.assigneeId !== null && !(await isProjectMember(parsed.data.projectId, parsed.data.assigneeId)))
     redirect(go(path, "error", "ผู้รับผิดชอบไม่ได้เป็นสมาชิกโปรเจกต์"));
   const db = getSupabaseAdmin();
   const { data: task, error } = await db
@@ -169,7 +178,7 @@ export async function updateProjectTask(id: number, formData: FormData) {
     redirect(go(editPath, "error", "กรุณากรอกข้อมูลงานให้ถูกต้อง"));
   if (!(await canAccessProject(actor, parsed.data.projectId)))
     redirect(go(editPath, "error", "คุณไม่ได้เป็นสมาชิกโปรเจกต์นี้"));
-  if (!(await isProjectMember(parsed.data.projectId, parsed.data.assigneeId)))
+  if (parsed.data.assigneeId !== null && !(await isProjectMember(parsed.data.projectId, parsed.data.assigneeId)))
     redirect(go(editPath, "error", "ผู้รับผิดชอบไม่ได้เป็นสมาชิกโปรเจกต์"));
   try {
     getFiles(formData);

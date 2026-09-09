@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useFormStatus } from "react-dom";
+import Swal from "sweetalert2";
 import { ProjectTaskFilePicker } from "@/app/project-task-file-picker";
 
 type ProjectOption = {
@@ -13,12 +15,48 @@ type InitialTask = {
   caseCode: string;
   workType: string;
   priority: string;
-  assigneeId: number;
+  assigneeId: number | null;
   status: string;
   startDate: string;
   dueDate: string;
   note: string;
 };
+
+function TaskSubmit({ label }: { label: string }) {
+  const { pending } = useFormStatus();
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const modal = dialog.current;
+    if (pending) modal?.showModal();
+    else modal?.close();
+    return () => modal?.close();
+  }, [pending]);
+
+  return (
+    <>
+      <button className="button primary" type="submit" disabled={pending}>
+        {pending ? "กำลังบันทึก…" : label}
+      </button>
+      <dialog
+        ref={dialog}
+        className="task-saving-dialog"
+        aria-labelledby="task-saving-title"
+        aria-describedby="task-saving-description"
+        onCancel={(event) => event.preventDefault()}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") event.preventDefault();
+        }}
+      >
+        <div role="status" aria-live="polite">
+          <span className="task-saving-spinner" aria-hidden="true" />
+          <h2 id="task-saving-title">กำลังบันทึกงาน</h2>
+          <p id="task-saving-description">กำลังบันทึกข้อมูลและส่งแจ้งเตือนไป Discord กรุณารอสักครู่</p>
+        </div>
+      </dialog>
+    </>
+  );
+}
 
 export function ProjectTaskForm({
   projects,
@@ -32,30 +70,65 @@ export function ProjectTaskForm({
   submitLabel?: string;
 }) {
   const [projectId, setProjectId] = useState(
-    initial?.projectId ?? projects[0]?.id ?? 0,
+    initial?.projectId ?? 0,
   );
-  const [assigneeId, setAssigneeId] = useState(
-    initial?.assigneeId ?? projects[0]?.members[0]?.id ?? 0,
+  const [assigneeId, setAssigneeId] = useState<string>(
+    initial ? (initial.assigneeId === null ? "unassigned" : String(initial.assigneeId)) : "",
   );
   const project = projects.find((item) => item.id === projectId);
+  const busy = useRef(false);
+  const confirmed = useRef(false);
 
   return (
-    <form action={action} className="work-form project-task-form">
+    <form
+      action={async (formData) => {
+        try {
+          await action(formData);
+        } finally {
+          busy.current = false;
+        }
+      }}
+      className="work-form project-task-form"
+      onSubmit={async (event) => {
+        if (confirmed.current) {
+          confirmed.current = false;
+          return;
+        }
+        event.preventDefault();
+        if (busy.current) return;
+        busy.current = true;
+        const form = event.currentTarget;
+        const result = await Swal.fire({
+          icon: "question",
+          title: `ยืนยัน${submitLabel}?`,
+          text: `บันทึกงานในโปรเจกต์ ${project?.name ?? ""} และส่งแจ้งเตือนไป Discord`,
+          showCancelButton: true,
+          confirmButtonText: "ยืนยันบันทึก",
+          cancelButtonText: "ยกเลิก",
+          confirmButtonColor: "#1f6b48",
+          customClass: { popup: "app-swal" },
+        });
+        if (result.isConfirmed && form.isConnected && form.reportValidity()) {
+          confirmed.current = true;
+          form.requestSubmit();
+        } else {
+          busy.current = false;
+        }
+      }}
+    >
       <label>
         โปรเจกต์
         <select
           name="project_id"
-          value={projectId}
+          value={projectId || ""}
           onChange={(event) => {
             const nextProjectId = Number(event.target.value);
             setProjectId(nextProjectId);
-            setAssigneeId(
-              projects.find((item) => item.id === nextProjectId)?.members[0]
-                ?.id ?? 0,
-            );
+            setAssigneeId("");
           }}
           required
         >
+          <option value="">เลือกโปรเจกต์</option>
           {projects.map((item) => (
             <option key={item.id} value={item.id}>
               {item.name}
@@ -75,7 +148,8 @@ export function ProjectTaskForm({
       </label>
       <label>
         ประเภทงาน
-        <select name="work_type" defaultValue={initial?.workType ?? "feature"}>
+        <select name="work_type" defaultValue={initial?.workType ?? ""} required>
+          <option value="">เลือกประเภทงาน</option>
           <option value="feature">Feature</option>
           <option value="fix_code">Fix Code</option>
           <option value="edit_data">Edit Data</option>
@@ -85,7 +159,8 @@ export function ProjectTaskForm({
       </label>
       <label>
         Priority
-        <select name="priority" defaultValue={initial?.priority ?? "medium"}>
+        <select name="priority" defaultValue={initial?.priority ?? ""} required>
+          <option value="">เลือก Priority</option>
           <option value="low">Low</option>
           <option value="medium">Medium</option>
           <option value="high">High</option>
@@ -97,10 +172,11 @@ export function ProjectTaskForm({
         <select
           name="assignee_id"
           value={assigneeId || ""}
-          onChange={(event) => setAssigneeId(Number(event.target.value))}
+          onChange={(event) => setAssigneeId(event.target.value)}
           required
         >
           <option value="">เลือกผู้รับผิดชอบ</option>
+          <option value="unassigned">รอผู้รับผิดชอบ</option>
           {project?.members.map((member) => (
             <option key={member.id} value={member.id}>
               {member.name}
@@ -110,7 +186,8 @@ export function ProjectTaskForm({
       </label>
       <label>
         สถานะ
-        <select name="status" defaultValue={initial?.status ?? "todo"}>
+        <select name="status" defaultValue={initial?.status ?? ""} required>
+          <option value="">เลือกสถานะ</option>
           <option value="todo">To Do</option>
           <option value="in_progress">In Progress</option>
           <option value="blocked">Blocked</option>
@@ -139,9 +216,7 @@ export function ProjectTaskForm({
         />
       </label>
       <ProjectTaskFilePicker />
-      <button className="button primary" type="submit">
-        {submitLabel}
-      </button>
+      <TaskSubmit label={submitLabel} />
     </form>
   );
 }

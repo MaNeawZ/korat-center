@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS public.app_users (
   profile_image_key varchar(500),
   role varchar(20) NOT NULL DEFAULT 'normal' CHECK (role IN ('superadmin', 'admin', 'normal')),
   image_b64 text,
+  discord_user_id varchar(20) CHECK (discord_user_id ~ '^[0-9]{17,20}$'),
   created_at timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   updated_at timestamp(3) without time zone NOT NULL,
   CONSTRAINT app_users_email_key UNIQUE (email),

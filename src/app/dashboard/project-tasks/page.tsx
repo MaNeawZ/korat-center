@@ -73,19 +73,6 @@ export default async function ProjectTasks({ searchParams }: Props) {
             <ProjectTaskForm
               projects={projectOptions}
               action={createProjectTask}
-              initial={{
-                projectId: selectedProject!.id,
-                caseCode: "",
-                workType: "feature",
-                priority: "medium",
-                assigneeId:
-                  projectOptions.find((item) => item.id === selectedProject!.id)
-                    ?.members[0]?.id ?? actor.id,
-                status: "todo",
-                startDate: "",
-                dueDate: "",
-                note: "",
-              }}
             />
           </section>
           <section className="project-task-list-section">

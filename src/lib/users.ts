@@ -17,6 +17,7 @@ export type AppUser = {
   email: string;
   role: UserRole;
   image_b64: string | null;
+  discord_user_id: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -25,7 +26,7 @@ export type AuthUser = Pick<
   "id" | "name" | "username" | "email" | "role" | "image_b64"
 >;
 const publicColumns =
-  "id,name,username,email,role,image_b64,created_at,updated_at";
+  "id,name,username,email,role,image_b64,discord_user_id,created_at,updated_at";
 
 export async function getUsers(): Promise<AppUser[]> {
   const { data, error } = await getSupabaseAdmin()

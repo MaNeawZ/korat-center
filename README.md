@@ -27,6 +27,14 @@ npm run dev
 Import repository เข้า Vercel แล้วเพิ่ม Environment Variables สองตัวตาม `.env.example` จากนั้น deploy ได้ทันที
 /dashboard/resigned-employees
 
+## แท็กผู้รับผิดชอบใน Discord
+
+สำหรับงานที่ยังไม่มอบหมาย ให้รัน `supabase/migrations/018_unassigned_project_tasks.sql` ก่อน deploy แล้วเลือก “รอผู้รับผิดชอบ” ในฟอร์มงานได้ ตารางและ Discord จะแสดงข้อความนี้โดยไม่แท็กใคร ช่องว่างยังถือว่าเลือกไม่ครบและบันทึกไม่ได้
+
+รัน `supabase/migrations/017_user_discord_id.sql` ใน Supabase SQL Editor ก่อน deploy จากนั้นเปิดหน้าแก้ไขผู้ใช้ใน `/dashboard` แล้วกรอก Discord User ID (ตัวเลข 17–20 หลัก ไม่ใช่ชื่อบัญชี) หรือกรอกตอนเพิ่มผู้ใช้ใหม่ได้
+
+คัดลอก ID จาก Discord โดยเปิด Settings → Advanced → Developer Mode แล้วคลิกขวาที่ผู้ใช้ → Copy User ID เมื่อเพิ่มหรือแก้ไขงาน ระบบจะแท็กผู้รับผิดชอบในข้อความและการ์ด Discord โดยอนุญาต mention เฉพาะ ID ของผู้รับผิดชอบ หากเว้นว่างจะแสดงชื่ออย่างเดียว ผู้รับผิดชอบควรเข้าถึงช่องของโปรเจกต์ได้ การแจ้งเตือนขึ้นอยู่กับการตั้งค่า Discord ของผู้รับด้วย
+
 ## Developer Portfolio
 
 ### รูปภาพผลงาน

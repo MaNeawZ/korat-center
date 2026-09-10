@@ -34,7 +34,7 @@ export async function login(formData: FormData) {
     password = String(formData.get("password") ?? "");
   const { data, error } = await getSupabaseAdmin()
     .from("app_users")
-    .select("id,name,username,email,password_hash,role,image_b64")
+    .select("id,name,username,email,password_hash,role,image_b64,session_version")
     .eq("username", username)
     .maybeSingle();
   if (error || !data || !(await compare(password, data.password_hash)))
@@ -46,6 +46,7 @@ export async function login(formData: FormData) {
     email: data.email,
     role: data.role,
     image_b64: data.image_b64,
+    session_version: data.session_version,
   };
   await createSession(user);
   if (returnToPortfolio) redirect("/portfolio");
@@ -54,6 +55,44 @@ export async function login(formData: FormData) {
 export async function logout() {
   await clearSession();
   redirect("/");
+}
+
+export async function updateOwnProfile(formData: FormData) {
+  const actor = await requireUser();
+  const parsed = schema.pick({
+    name: true,
+    email: true,
+    discordUserId: true,
+    image: true,
+  }).safeParse({
+    name: formData.get("name"),
+    email: formData.get("email"),
+    discordUserId: formData.get("discord_user_id") ?? "",
+    image: formData.get("image_b64") ?? "",
+  });
+  if (!parsed.success)
+    redirect(url("/dashboard/settings", "error", "ข้อมูลไม่ถูกต้อง กรุณาตรวจสอบชื่อ อีเมล Discord User ID และขนาดรูปโปรไฟล์"));
+
+  const { data, error } = await getSupabaseAdmin()
+    .from("app_users")
+    .update({
+      name: parsed.data.name,
+      email: parsed.data.email,
+      discord_user_id: parsed.data.discordUserId || null,
+      image_b64: parsed.data.image || null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", actor.id)
+    .select("id,name,username,email,role,image_b64,session_version")
+    .maybeSingle();
+  if (error || !data)
+    redirect(url("/dashboard/settings", "error", error?.code === "23505"
+      ? "อีเมลนี้มีผู้ใช้งานแล้ว"
+      : "บันทึกข้อมูลไม่สำเร็จ กรุณาลองใหม่"));
+
+  await createSession(data);
+  revalidatePath("/dashboard", "layout");
+  redirect(url("/dashboard/settings", "success", "บันทึกข้อมูลบัญชีเรียบร้อยแล้ว"));
 }
 
 export async function createUser(formData: FormData) {

@@ -1,14 +1,16 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { login } from "@/app/actions";
+import { LoginButton } from "@/app/login-button";
 import { Notification } from "@/app/notification";
 import { getSession } from "@/lib/auth";
-type Props = { searchParams: Promise<{ error?: string; next?: string }> };
+type Props = { searchParams: Promise<{ error?: string; success?: string; next?: string }> };
 export default async function Login({ searchParams }: Props) {
-  const { error, next } = await searchParams;
+  const { error, success, next } = await searchParams;
   if (await getSession()) redirect(next === "/portfolio" ? "/portfolio" : "/dashboard");
   return (
     <main className="login-page">
-      <Notification error={error} />
+      <Notification error={error} success={success} />
       <section className="login-brand">
         <p className="eyebrow">USERSPACE / SECURE ACCESS</p>
         <h1>
@@ -50,9 +52,8 @@ export default async function Login({ searchParams }: Props) {
               placeholder="••••••••"
             />
           </label>
-          <button className="button primary" type="submit">
-            เข้าสู่ระบบ →
-          </button>
+          <LoginButton />
+          <Link href="/forgot-password">ลืมรหัสผ่าน?</Link>
         </form>
       </section>
     </main>

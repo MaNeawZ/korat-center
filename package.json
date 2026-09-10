@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:password-reset": "node --test tests/password-reset.test.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.4",
@@ -14,14 +15,17 @@
     "bcryptjs": "^3.0.3",
     "jose": "^6.2.8",
     "next": "16.3.0",
+    "nodemailer": "^10.0.3",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "sweetalert2": "^11.26.25",
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.5.8",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
+    "@types/nodemailer": "^8.0.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",

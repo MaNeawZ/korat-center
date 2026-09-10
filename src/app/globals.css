@@ -1329,6 +1329,28 @@ textarea:focus {
   border-radius: 20px !important;
   font-family: var(--font-thai), sans-serif !important;
 }
+.login-submit {
+  gap: 8px;
+}
+.login-submit:disabled {
+  cursor: wait;
+  opacity: 0.8;
+  transform: none;
+}
+.login-submit-spinner {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  border: 2px solid rgb(255 255 255 / 35%);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: global-loading-spin 0.75s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-submit-spinner {
+    animation: none;
+  }
+}
 .login-page {
   min-height: 100dvh;
   display: grid;

@@ -15,7 +15,32 @@
 หากมีตาราง `app_users` อยู่แล้ว ให้รัน `supabase/migrations/001_add_roles_and_profile_image.sql`
 จากนั้นกำหนดผู้ใช้คนแรกเป็น `superadmin` ตามตัวอย่างท้าย migration
 
-## เริ่มใช้งาน
+## ลืมรหัสผ่านผ่าน Gmail / Nodemailer
+
+1. รัน `supabase/migrations/020_nodemailer_password_reset.sql` ใน Supabase SQL Editor **ก่อน deploy โค้ดนี้** ใช้ไฟล์นี้ได้ทั้งหลัง rollback 019 และกรณีที่ยังมีตารางจาก 019 อยู่ ไม่ต้องรัน 019 ซ้ำ และอย่ารัน rollback 019 หลังเปิดใช้ระบบใหม่นี้
+2. เปิด 2-Step Verification ของบัญชี Google ผู้ส่ง แล้วสร้าง [App Password](https://support.google.com/accounts/answer/185833?hl=en) สำหรับแอปนี้
+3. ตั้งค่าต่อไปนี้ใน `.env.local` และ Environment Variables ของ hosting:
+
+```dotenv
+APP_URL=https://your-domain.com
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+SMTP_USER=your-account@gmail.com
+SMTP_PASS=your-16-character-app-password
+SMTP_FROM=your-account@gmail.com
+```
+
+`SMTP_PASS` ใช้ App Password 16 ตัวอักษรโดยไม่ใส่ช่องว่าง เก็บค่านี้เฉพาะฝั่ง server ส่วน `SMTP_FROM` เว้นว่างได้เพื่อใช้ `SMTP_USER` เครื่องพัฒนาใช้ `APP_URL=http://localhost:3000` ได้ แต่ตอน deploy ต้องเปลี่ยนเป็นโดเมน HTTPS จริงของเว็บ Gmail ใช้พอร์ต 465 แบบ TLS; โค้ดรองรับพอร์ต 587 แบบบังคับ STARTTLS ด้วย ([เอกสาร Nodemailer](https://nodemailer.com/guides/using-gmail))
+
+4. Restart/deploy แล้วเปิด `/forgot-password` หรือคลิก “ลืมรหัสผ่าน?” ในหน้า Login ทดสอบด้วยอีเมลของบัญชีทดสอบที่คุณควบคุม ตรวจ Inbox และ Spam
+
+ลิงก์หมดอายุใน 30 นาที ใช้ได้ครั้งเดียว ขอใหม่ได้ทุก 5 นาทีต่ออีเมล และลิงก์ใหม่แทนที่ลิงก์เดิม ฐานข้อมูลเก็บเฉพาะ SHA-256 ของ token สุ่ม 32 ไบต์ การเปิดลิงก์ไม่ใช้ token จนกว่าจะบันทึกรหัสผ่านสำเร็จ การเปลี่ยนรหัสผ่าน การยกเลิก session เดิม และการใช้ token เกิดใน transaction เดียวกัน ลิงก์ใช้ไม่ได้ถ้าอีเมลหรือรหัสผ่านเปลี่ยนหลังส่งคำขอ
+
+ระบบตอบข้อความเหมือนกันทั้งอีเมลที่มีบัญชีและไม่มีบัญชี ส่ง SMTP หลังตอบคำขอผ่าน Next.js `after` และตั้ง `maxDuration=60` เมื่อ SMTP ล้มเหลวจะลบ token นั้นและบันทึก `Password reset SMTP delivery failed` โดยไม่บันทึกอีเมล/Token/รหัสผ่านใน log ผู้ใช้ขอใหม่ได้หลัง 5 นาที หากส่งไม่ได้ ให้ตรวจ App Password, SMTP ที่ hosting อนุญาต และ server log ข้อจำกัดการขอซ้ำเป็นรายอีเมล หากเปิดใช้งานสาธารณะสามารถเพิ่ม rate limit ตาม IP ที่ hosting ได้
+
+รันทดสอบด้วย `npm run test:password-reset` การทดสอบใช้ฐานข้อมูล PostgreSQL ในหน่วยความจำและจำลองการส่งอีเมล ไม่ส่งอีเมลจริง
+
+## เริ่มเซิร์ฟเวอร์
 
 ```bash
 npm install

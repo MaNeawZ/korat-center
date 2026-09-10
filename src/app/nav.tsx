@@ -103,6 +103,14 @@ export function Nav({
                 </Link>
               );
             })}
+          <Link
+            href="/dashboard/settings"
+            className={pathname === "/dashboard/settings" ? "active" : ""}
+            onClick={close}
+          >
+            <i>ME</i>
+            <span>ตั้งค่าบัญชี</span>
+          </Link>
         </nav>
         <div className="sidebar-account">
           {image ? <img src={image} alt="" /> : <b>{name.charAt(0)}</b>}

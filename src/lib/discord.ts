@@ -16,9 +16,12 @@ type DiscordTaskPayload = {
   files: File[];
 };
 
-const webhookByProject: Record<string, string | undefined> = {
-  chapanakij: process.env.DISCORD_WEBHOOK_CHAPANAKIJ,
-  watmangkorn: process.env.DISCORD_WEBHOOK_WATMANGKORN,
+const webhookEnvByProject: Record<string, string> = {
+  chapanakij: "DISCORD_WEBHOOK_CHAPANAKIJ",
+  watmangkorn: "DISCORD_WEBHOOK_WATMANGKORN",
+  watmongkorn: "DISCORD_WEBHOOK_WATMANGKORN",
+  social: "DISCORD_WEBHOOK_SOCIAL",
+  "social listening": "DISCORD_WEBHOOK_SOCIAL",
 };
 
 const statusStyles: Record<string, { label: string; color: number }> = {
@@ -58,8 +61,11 @@ function displayText(value: string) {
 }
 
 function getWebhookUrl(projectName: string) {
-  const key = projectName.trim().toLowerCase().replace(/^project\s+/, "");
-  const value = webhookByProject[key];
+  const key = projectName.trim().toLowerCase().replace(/\s+/g, " ").replace(/^project\s+/, "");
+  const envName = Object.hasOwn(webhookEnvByProject, key)
+    ? webhookEnvByProject[key]
+    : undefined;
+  const value = envName ? process.env[envName]?.trim() : undefined;
   if (!value) throw new Error("DISCORD_WEBHOOK_NOT_CONFIGURED");
 
   const url = new URL(value);

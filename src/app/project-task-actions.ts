@@ -19,7 +19,7 @@ const go = (target: string, type: "success" | "error", message: string) =>
 const schema = z.object({
   projectId: z.coerce.number().int().positive(),
   caseCode: z.string().trim().min(1).max(100),
-  workType: z.enum(["feature", "fix_code", "edit_data", "optimize", "etc"]),
+  workType: z.enum(["feature", "fix_code", "edit_data", "optimize", "etc", "defect"]),
   priority: z.enum(["low", "medium", "high", "urgent"]),
   assigneeId: z.union([
     z.literal("unassigned").transform(() => null),

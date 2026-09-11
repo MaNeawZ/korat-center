@@ -8,7 +8,7 @@ export type ProjectTask = {
   id: number;
   project_id: number;
   case_code: string;
-  work_type: "feature" | "fix_code" | "edit_data" | "optimize" | "etc";
+  work_type: "feature" | "fix_code" | "edit_data" | "optimize" | "etc" | "defect";
   priority: "low" | "medium" | "high" | "urgent";
   assignee_id: number | null;
   status: "todo" | "in_progress" | "blocked" | "done";
@@ -68,4 +68,35 @@ export async function getProjectTask(id: number) {
     .maybeSingle();
   if (error) throw error;
   return data as ProjectTask | null;
+}
+
+export type AssignedTaskNotification = Pick<
+  ProjectTask,
+  "id" | "case_code" | "status" | "due_date"
+> & { app_projects: { name: string } | null };
+
+export async function getAssignedTaskNotifications(user: AuthUser) {
+  const db = getSupabaseAdmin();
+  let query = db
+    .from("app_project_tasks")
+    .select("id,case_code,status,due_date,app_projects(name)")
+    .eq("assignee_id", user.id)
+    .neq("status", "done")
+    .order("updated_at", { ascending: false })
+    .order("id", { ascending: false });
+
+  // Match the project access check on the destination task page.
+  if (!isWorkspaceUser(user.username)) {
+    const { data: memberships, error } = await db
+      .from("app_project_members")
+      .select("project_id")
+      .eq("user_id", user.id);
+    if (error) throw error;
+    if (!memberships?.length) return [];
+    query = query.in("project_id", memberships.map((member) => member.project_id));
+  }
+
+  const { data, error } = await query.returns<AssignedTaskNotification[]>();
+  if (error) throw error;
+  return data ?? [];
 }

@@ -28,6 +28,7 @@ const workTypeLabels = {
   edit_data: "Edit Data",
   optimize: "Optimize",
   etc: "Etc",
+  defect: "Defect",
 };
 const priorityRank = { low: 1, medium: 2, high: 3, urgent: 4 };
 const statusLabels = {

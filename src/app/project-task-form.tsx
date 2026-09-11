@@ -155,6 +155,7 @@ export function ProjectTaskForm({
           <option value="edit_data">Edit Data</option>
           <option value="optimize">Optimize</option>
           <option value="etc">Etc</option>
+          <option value="defect">Defect</option>
         </select>
       </label>
       <label>

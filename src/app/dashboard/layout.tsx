@@ -2,6 +2,8 @@ import { logout } from "@/app/actions";
 import { Nav } from "@/app/nav";
 import { requireUser } from "@/lib/auth";
 import { getAllowedPageKeys } from "@/lib/page-access";
+import { Suspense } from "react";
+import { TaskNotifications } from "@/app/task-notifications";
 export default async function DashboardLayout({
   children,
 }: {
@@ -19,7 +21,14 @@ export default async function DashboardLayout({
         allowedPages={allowedPages}
         logout={logout}
       />
-      <div className="app-content">{children}</div>
+      <div className="app-content">
+        {allowedPages.includes("project_tasks") && (
+          <Suspense fallback={null}>
+            <TaskNotifications key={user.id} />
+          </Suspense>
+        )}
+        {children}
+      </div>
     </div>
   );
 }

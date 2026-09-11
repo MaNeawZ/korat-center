@@ -42,6 +42,7 @@ const workTypeLabels: Record<string, string> = {
   edit_data: "📝 แก้ไขข้อมูล",
   optimize: "⚡ ปรับประสิทธิภาพ",
   etc: "📌 อื่น ๆ",
+  defect: "🐞 แก้ไขข้อบกพร่อง",
 };
 
 function displayDate(value: string) {

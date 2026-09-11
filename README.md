@@ -52,6 +52,10 @@ npm run dev
 Import repository เข้า Vercel แล้วเพิ่ม Environment Variables สองตัวตาม `.env.example` จากนั้น deploy ได้ทันที
 /dashboard/resigned-employees
 
+## ประเภทงาน Defect
+
+รัน `supabase/migrations/021_add_defect_work_type.sql` ใน Supabase SQL Editor ก่อนใช้ประเภทงาน Defect (หลัง migration 012) เพื่อให้ฐานข้อมูลรองรับทั้งการเพิ่มและแก้ไขงานประเภทนี้ โดยยังเก็บประเภทงานเดิมไว้ครบ
+
 ## แท็กผู้รับผิดชอบใน Discord
 
 สำหรับงานที่ยังไม่มอบหมาย ให้รัน `supabase/migrations/018_unassigned_project_tasks.sql` ก่อน deploy แล้วเลือก “รอผู้รับผิดชอบ” ในฟอร์มงานได้ ตารางและ Discord จะแสดงข้อความนี้โดยไม่แท็กใคร ช่องว่างยังถือว่าเลือกไม่ครบและบันทึกไม่ได้

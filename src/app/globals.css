@@ -1745,6 +1745,36 @@ textarea:focus {
   gap: 16px;
   margin-bottom: 20px;
 }
+.sick-leave-year-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 14px;
+}
+.sick-leave-ranking {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.sick-leave-ranking li {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.sick-leave-rank {
+  color: var(--indigo);
+  text-align: center;
+}
+.sick-leave-person, .sick-leave-value {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.sick-leave-value { text-align: right; }
+.sick-leave-ranking small { color: var(--muted); }
 .leave-metrics article {
   display: grid;
   gap: 5px;

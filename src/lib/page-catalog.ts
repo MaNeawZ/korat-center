@@ -49,6 +49,12 @@ export const pageCatalog = [
     icon: "LV",
   },
   {
+    key: "top_sick_leave",
+    label: "Top การลาป่วย",
+    href: "/dashboard/leave-records/top-sick",
+    icon: "10",
+  },
+  {
     key: "employee_leave_history",
     label: "ประวัติการลารายคน",
     href: "/dashboard/leave-records/employee",

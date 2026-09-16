@@ -1058,6 +1058,44 @@ a {
   gap: 17px;
   align-items: end;
 }
+.task-assignee-picker {
+  min-width: 0;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+}
+.task-assignee-picker legend {
+  font-size: 12px;
+  font-weight: 700;
+}
+.task-assignee-picker p {
+  margin: 0 0 10px;
+  font-size: 12px;
+}
+.task-assignee-options {
+  display: grid;
+  gap: 6px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+.task-assignee-options label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.task-assignee-options input {
+  flex: 0 0 auto;
+  width: 17px;
+  height: 17px;
+  accent-color: var(--indigo);
+}
+.task-assignee-picker > button {
+  margin-top: 10px;
+}
 .span-2,
 .work-form .span-2,
 .image-field {

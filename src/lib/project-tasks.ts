@@ -10,7 +10,7 @@ export type ProjectTask = {
   case_code: string;
   work_type: "feature" | "fix_code" | "edit_data" | "optimize" | "etc" | "defect";
   priority: "low" | "medium" | "high" | "urgent";
-  assignee_id: number | null;
+  assignees: { user_id: number; app_users: { name: string } | null }[];
   status: "todo" | "in_progress" | "blocked" | "done";
   start_date: string | null;
   due_date: string | null;
@@ -19,14 +19,13 @@ export type ProjectTask = {
   created_by: number;
   created_at: string;
   updated_at: string;
-  app_users: { name: string } | null;
 };
 
 export function canEditProjectTask(
   user: AuthUser,
-  task: Pick<ProjectTask, "assignee_id">,
+  task: Pick<ProjectTask, "assignees">,
 ) {
-  return isWorkspaceUser(user.username) || task.assignee_id === user.id;
+  return isWorkspaceUser(user.username) || task.assignees.some((assignee) => assignee.user_id === user.id);
 }
 
 export async function canAccessProject(user: AuthUser, projectId: number) {
@@ -53,7 +52,7 @@ export async function isProjectMember(projectId: number, userId: number) {
 export async function getProjectTasks(projectId: number) {
   const { data, error } = await getSupabaseAdmin()
     .from("app_project_tasks")
-    .select("*,app_users!app_project_tasks_assignee_id_fkey(name)")
+    .select("*,assignees:app_project_task_assignees(user_id,app_users(name))")
     .eq("project_id", projectId)
     .order("created_at", { ascending: false });
   if (error) throw error;
@@ -63,7 +62,7 @@ export async function getProjectTasks(projectId: number) {
 export async function getProjectTask(id: number) {
   const { data, error } = await getSupabaseAdmin()
     .from("app_project_tasks")
-    .select("*,app_users!app_project_tasks_assignee_id_fkey(name)")
+    .select("*,assignees:app_project_task_assignees(user_id,app_users(name))")
     .eq("id", id)
     .maybeSingle();
   if (error) throw error;
@@ -79,8 +78,8 @@ export async function getAssignedTaskNotifications(user: AuthUser) {
   const db = getSupabaseAdmin();
   let query = db
     .from("app_project_tasks")
-    .select("id,case_code,status,due_date,app_projects(name)")
-    .eq("assignee_id", user.id)
+    .select("id,case_code,status,due_date,app_projects(name),app_project_task_assignees!inner(user_id)")
+    .eq("app_project_task_assignees.user_id", user.id)
     .neq("status", "done")
     .order("updated_at", { ascending: false })
     .order("id", { ascending: false });

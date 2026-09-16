@@ -41,7 +41,7 @@ test("migration adds Defect for inserts and updates, preserves existing types an
   }
 });
 
-function actionFixture() {
+function actionFixture({ deniedMember = null, editable = true } = {}) {
   const writes = [];
   const notifications = [];
   const task = { id: 1, project_id: 1, assignee_id: 1, status: "todo", images_b64: [] };
@@ -51,24 +51,28 @@ function actionFixture() {
     "@/lib/auth": { requireUser: async () => ({ id: 1, name: "Tester" }) },
     "@/lib/project-tasks": {
       canAccessProject: async () => true,
-      canEditProjectTask: () => true,
-      isProjectMember: async () => true,
+      canEditProjectTask: () => editable,
+      isProjectMember: async (_projectId, id) => id !== deniedMember,
       getProjectTask: async () => task,
     },
     "@/lib/discord": { sendProjectTaskToDiscord: async (payload) => {
       notifications.push(payload);
       return "https://discord.com/channels/1/2/3";
     } },
-    "@/lib/supabase": { getSupabaseAdmin: () => ({ from: () => ({
-      insert: (data) => {
-        writes.push(data);
-        return { select: () => ({ single: async () => ({ data: { id: 1 }, error: null }) }) };
+    "@/lib/supabase": { getSupabaseAdmin: () => ({
+      rpc: async (_name, data) => {
+        writes.push({ ...data.p_task, assignee_ids: data.p_assignee_ids });
+        return { data: 1, error: null };
       },
+      from: () => ({
       update: (data) => {
         writes.push(data);
         return { eq: async () => ({ error: null }) };
       },
-      select: () => ({ eq: () => ({ single: async () => ({ data: { name: "Test" } }) }) }),
+      select: () => ({
+        eq: () => ({ single: async () => ({ data: { name: "Test" } }) }),
+        in: (_key, ids) => ({ order: async () => ({ data: ids.map((id) => ({ name: `User ${id}`, discord_user_id: null })), error: null }) }),
+      }),
     }) }) },
   };
   const compiled = ts.transpileModule(read("src/app/project-task-actions.ts"), {
@@ -82,12 +86,38 @@ function actionFixture() {
   const form = new FormData();
   for (const [key, value] of Object.entries({
     project_id: "1", case_code: "DEFECT-1", work_type: "defect",
-    priority: "medium", assignee_id: "1", status: "todo",
+    priority: "medium", assignee_ids: "1", status: "todo",
   })) form.set(key, value);
   return { actions: loadedModule.exports, form, writes, notifications };
 }
 
 for (const mode of ["create", "update"]) {
+  test(`${mode} saves all assignees once and includes every name in Discord`, async () => {
+    const { actions, form, writes, notifications } = actionFixture();
+    form.append("assignee_ids", "2");
+    form.append("assignee_ids", "1");
+    await assert.rejects(
+      mode === "create" ? actions.createProjectTask(form) : actions.updateProjectTask(1, form),
+      /REDIRECT:.*[?&]success=/,
+    );
+    assert.deepEqual(Array.from(writes[0].assignee_ids), [1, 2]);
+    assert.deepEqual(Array.from(notifications[0].assignees, (a) => a.name), ["User 1", "User 2"]);
+  });
+
+  test(`${mode} allows no assignees and rejects any nonmember or invalid ID`, async () => {
+    for (const value of [null, "2", "invalid"]) {
+      const { actions, form, writes } = actionFixture({ deniedMember: 2 });
+      form.delete("assignee_ids");
+      if (value !== null) form.set("assignee_ids", value);
+      await assert.rejects(
+        mode === "create" ? actions.createProjectTask(form) : actions.updateProjectTask(1, form),
+        value === null ? /REDIRECT:.*[?&]success=/ : /REDIRECT:.*[?&]error=/,
+      );
+      assert.equal(writes.length > 0, value === null);
+      if (value === null) assert.equal(writes[0].assignee_ids.length, 0);
+    }
+  });
+
   test(`${mode} action accepts Defect, saves its value and passes it to Discord`, async () => {
     const { actions, form, writes, notifications } = actionFixture();
     await assert.rejects(

@@ -62,6 +62,12 @@ npm run dev
 Import repository เข้า Vercel แล้วเพิ่ม Environment Variables สองตัวตาม `.env.example` จากนั้น deploy ได้ทันที
 /dashboard/resigned-employees
 
+## ผู้รับผิดชอบหลายคนในงานเดียว
+
+รัน `supabase/migrations/024_multiple_task_assignees.sql` ใน Supabase SQL Editor ก่อน deploy โค้ดนี้ (หลัง migration 018 และ 021) ระบบจะคัดลอกผู้รับผิดชอบเดิมไปยังตารางใหม่โดยอัตโนมัติ และบันทึกงานกับรายชื่อผู้รับผิดชอบทั้งหมดใน transaction เดียวผ่าน `save_project_task` ที่เรียกได้เฉพาะฝั่ง server
+
+ในฟอร์มเพิ่ม/แก้ไขงาน ให้ติ๊กสมาชิกได้หลายคน ถ้าไม่เลือกใครจะแสดง “รอผู้รับผิดชอบ” ผู้รับผิดชอบทุกคนจะเห็นงานใน “งานของฉัน” แก้ไข/ลบงานได้ รับแจ้งเตือนในเว็บ และถูกแท็กใน Discord ถ้ามี Discord User ID งาน Done จะไม่แสดงในกระดิ่งแจ้งเตือน
+
 ## ประเภทงาน Defect
 
 รัน `supabase/migrations/021_add_defect_work_type.sql` ใน Supabase SQL Editor ก่อนใช้ประเภทงาน Defect (หลัง migration 012) เพื่อให้ฐานข้อมูลรองรับทั้งการเพิ่มและแก้ไขงานประเภทนี้ โดยยังเก็บประเภทงานเดิมไว้ครบ

@@ -21,10 +21,8 @@ const schema = z.object({
   caseCode: z.string().trim().min(1).max(100),
   workType: z.enum(["feature", "fix_code", "edit_data", "optimize", "etc", "defect"]),
   priority: z.enum(["low", "medium", "high", "urgent"]),
-  assigneeId: z.union([
-    z.literal("unassigned").transform(() => null),
-    z.coerce.number().int().positive(),
-  ]),
+  assigneeIds: z.array(z.coerce.number().int().positive())
+    .transform((ids) => [...new Set(ids)]),
   status: z.enum(["todo", "in_progress", "blocked", "done"]),
   startDate: z.string().max(10),
   dueDate: z.string().max(10),
@@ -37,7 +35,7 @@ function parse(formData: FormData) {
     caseCode: formData.get("case_code"),
     workType: formData.get("work_type"),
     priority: formData.get("priority"),
-    assigneeId: formData.get("assignee_id"),
+    assigneeIds: formData.getAll("assignee_ids"),
     status: formData.get("status"),
     startDate: formData.get("start_date") ?? "",
     dueDate: formData.get("due_date") ?? "",
@@ -55,19 +53,22 @@ function getFiles(formData: FormData) {
   return files;
 }
 
-async function getDiscordContext(projectId: number, assigneeId: number | null) {
+async function getDiscordContext(projectId: number, assigneeIds: number[]) {
   const db = getSupabaseAdmin();
-  const [{ data: project }, { data: assignee }] = await Promise.all([
+  const [{ data: project }, { data: assignees, error }] = await Promise.all([
     db.from("app_projects").select("name").eq("id", projectId).single(),
-    assigneeId === null
-      ? Promise.resolve({ data: { name: "รอผู้รับผิดชอบ", discord_user_id: null } })
-      : db.from("app_users").select("name,discord_user_id").eq("id", assigneeId).single(),
+    assigneeIds.length === 0
+      ? Promise.resolve({ data: [], error: null })
+      : db.from("app_users").select("name,discord_user_id").in("id", assigneeIds).order("id"),
   ]);
-  if (!project || !assignee) throw new Error("DISCORD_CONTEXT_NOT_FOUND");
+  if (!project || error || !assignees || assignees.length !== assigneeIds.length)
+    throw new Error("DISCORD_CONTEXT_NOT_FOUND");
   return {
     projectName: project.name,
-    assigneeName: assignee.name,
-    assigneeDiscordUserId: assignee.discord_user_id,
+    assignees: assignees.map((assignee) => ({
+      name: assignee.name,
+      discordUserId: assignee.discord_user_id,
+    })),
   };
 }
 
@@ -78,7 +79,7 @@ async function notifyDiscord(
   previousStatus?: string,
 ) {
   const files = getFiles(formData);
-  const context = await getDiscordContext(data.projectId, data.assigneeId);
+  const context = await getDiscordContext(data.projectId, data.assigneeIds);
   return sendProjectTaskToDiscord({
     ...context,
     caseCode: data.caseCode,
@@ -101,33 +102,30 @@ export async function createProjectTask(formData: FormData) {
     redirect(go(path, "error", "กรุณากรอกข้อมูลงานให้ถูกต้อง"));
   if (!(await canAccessProject(actor, parsed.data.projectId)))
     redirect(go(path, "error", "คุณไม่ได้เป็นสมาชิกโปรเจกต์นี้"));
-  if (parsed.data.assigneeId !== null && !(await isProjectMember(parsed.data.projectId, parsed.data.assigneeId)))
+  if ((await Promise.all(parsed.data.assigneeIds.map((id) => isProjectMember(parsed.data.projectId, id)))).includes(false))
     redirect(go(path, "error", "ผู้รับผิดชอบไม่ได้เป็นสมาชิกโปรเจกต์"));
   const db = getSupabaseAdmin();
-  const { data: task, error } = await db
-    .from("app_project_tasks")
-    .insert({
+  const { data: taskId, error } = await db.rpc("save_project_task", {
+    p_task_id: null,
+    p_assignee_ids: parsed.data.assigneeIds,
+    p_task: {
       project_id: parsed.data.projectId,
       case_code: parsed.data.caseCode,
       work_type: parsed.data.workType,
       priority: parsed.data.priority,
-      assignee_id: parsed.data.assigneeId,
       status: parsed.data.status,
       start_date: parsed.data.startDate || null,
       due_date: parsed.data.dueDate || null,
       note: parsed.data.note || null,
-      images_b64: [],
       created_by: actor.id,
-      updated_at: new Date().toISOString(),
-    })
-    .select("id")
-    .single();
-  if (error || !task)
+    },
+  });
+  if (error || !taskId)
     redirect(
       go(
         path,
         "error",
-        error.code === "23505"
+        error?.code === "23505"
           ? "รหัสงานนี้มีอยู่ในโปรเจกต์แล้ว"
           : "เพิ่มงานไม่สำเร็จ",
       ),
@@ -136,7 +134,7 @@ export async function createProjectTask(formData: FormData) {
   try {
     discordMessageUrl = await notifyDiscord(formData, parsed.data, actor.name);
   } catch (discordError) {
-    await db.from("app_project_tasks").delete().eq("id", task.id);
+    await db.from("app_project_tasks").delete().eq("id", taskId);
     const message =
       discordError instanceof Error &&
       discordError.message === "DISCORD_WEBHOOK_NOT_CONFIGURED"
@@ -150,7 +148,7 @@ export async function createProjectTask(formData: FormData) {
   const { error: linkError } = await db
     .from("app_project_tasks")
     .update({ images_b64: [discordMessageUrl] })
-    .eq("id", task.id);
+    .eq("id", taskId);
   if (linkError)
     redirect(go(path, "error", "บันทึกลิงก์ข้อความ Discord ไม่สำเร็จ"));
   revalidatePath(path);
@@ -178,28 +176,27 @@ export async function updateProjectTask(id: number, formData: FormData) {
     redirect(go(editPath, "error", "กรุณากรอกข้อมูลงานให้ถูกต้อง"));
   if (!(await canAccessProject(actor, parsed.data.projectId)))
     redirect(go(editPath, "error", "คุณไม่ได้เป็นสมาชิกโปรเจกต์นี้"));
-  if (parsed.data.assigneeId !== null && !(await isProjectMember(parsed.data.projectId, parsed.data.assigneeId)))
+  if ((await Promise.all(parsed.data.assigneeIds.map((id) => isProjectMember(parsed.data.projectId, id)))).includes(false))
     redirect(go(editPath, "error", "ผู้รับผิดชอบไม่ได้เป็นสมาชิกโปรเจกต์"));
   try {
     getFiles(formData);
   } catch {
     redirect(go(editPath, "error", "ไฟล์แนบต้องไม่เกิน 5 ไฟล์ และรวมไม่เกิน 5 MB"));
   }
-  const { error } = await getSupabaseAdmin()
-    .from("app_project_tasks")
-    .update({
+  const { error } = await getSupabaseAdmin().rpc("save_project_task", {
+    p_task_id: id,
+    p_assignee_ids: parsed.data.assigneeIds,
+    p_task: {
       project_id: parsed.data.projectId,
       case_code: parsed.data.caseCode,
       work_type: parsed.data.workType,
       priority: parsed.data.priority,
-      assignee_id: parsed.data.assigneeId,
       status: parsed.data.status,
       start_date: parsed.data.startDate || null,
       due_date: parsed.data.dueDate || null,
       note: parsed.data.note || null,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", id);
+    },
+  });
   if (error) redirect(go(editPath, "error", "แก้ไขงานไม่สำเร็จ"));
   const target = `${path}?project=${parsed.data.projectId}`;
   let discordMessageUrl: string;

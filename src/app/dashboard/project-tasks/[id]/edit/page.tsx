@@ -66,7 +66,7 @@ export default async function EditProjectTask({ params, searchParams }: Props) {
             caseCode: task.case_code,
             workType: task.work_type,
             priority: task.priority,
-            assigneeId: task.assignee_id,
+            assigneeIds: task.assignees.map((assignee) => assignee.user_id),
             status: task.status,
             startDate: task.start_date ?? "",
             dueDate: task.due_date ?? "",

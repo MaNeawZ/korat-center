@@ -83,9 +83,9 @@ export async function updateProjectMembers(projectId: number, fd: FormData) {
   if (removedIds.length) {
     const { data: assignedTasks, error: taskError } = await db
       .from("app_project_tasks")
-      .select("assignee_id")
+      .select("id,app_project_task_assignees!inner(user_id)")
       .eq("project_id", projectId)
-      .in("assignee_id", removedIds)
+      .in("app_project_task_assignees.user_id", removedIds)
       .limit(1);
     if (taskError && taskError.code !== "42P01")
       redirect(go(memberPath, "error", "ตรวจสอบงานของสมาชิกไม่สำเร็จ"));

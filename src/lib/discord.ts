@@ -7,8 +7,7 @@ type DiscordTaskPayload = {
   priority: string;
   status: string;
   previousStatus?: string;
-  assigneeName: string;
-  assigneeDiscordUserId?: string | null;
+  assignees: { name: string; discordUserId?: string | null }[];
   note: string;
   startDate: string;
   dueDate: string;
@@ -90,20 +89,23 @@ export async function sendProjectTaskToDiscord(payload: DiscordTaskPayload) {
     ? statusStyles[payload.previousStatus]?.label ?? displayText(payload.previousStatus)
     : "";
   const note = payload.note.trim();
-  const discordUserId = payload.assigneeDiscordUserId?.trim();
-  const mentionId = discordUserId && /^[0-9]{17,20}$/.test(discordUserId)
-    ? discordUserId
-    : undefined;
-  const assignee = mentionId
-    ? `<@${mentionId}> · ${displayText(payload.assigneeName)}`
-    : displayText(payload.assigneeName);
+  const assignees = payload.assignees.map((assignee) => {
+    const id = assignee.discordUserId?.trim();
+    return {
+      name: displayText(assignee.name),
+      mentionId: id && /^[0-9]{17,20}$/.test(id) ? id : undefined,
+    };
+  });
+  const mentionIds = [...new Set(assignees.flatMap((assignee) => assignee.mentionId ? [assignee.mentionId] : []))];
+  const firstMentionIds = mentionIds.slice(0, 50);
+  const assignee = assignees.map(({ name, mentionId }) => mentionId ? `<@${mentionId}> · ${name}` : name).join("\n") || "รอผู้รับผิดชอบ";
   const body = new FormData();
   body.set(
     "payload_json",
     JSON.stringify({
       username: "งานมาละโว้ย",
-      content: mentionId ? `👤 ผู้รับผิดชอบ: <@${mentionId}>` : undefined,
-      allowed_mentions: { parse: [], users: mentionId ? [mentionId] : [] },
+      content: firstMentionIds.length ? `👤 ผู้รับผิดชอบ: ${firstMentionIds.map((id) => `<@${id}>`).join(" ")}` : undefined,
+      allowed_mentions: { parse: [], users: firstMentionIds },
       embeds: [
         {
           author: { name: `📂 ${payload.projectName.trim()}`.slice(0, 256) },
@@ -113,7 +115,7 @@ export async function sendProjectTaskToDiscord(payload: DiscordTaskPayload) {
             : `**${status.label}**`,
           color: status.color,
           fields: [
-            { name: "👤 ผู้รับผิดชอบ", value: assignee, inline: true },
+            { name: "👤 ผู้รับผิดชอบ", value: assignee.length > 1024 ? `${assignee.slice(0, 1020)}…` : assignee, inline: true },
             { name: "ประเภทงาน", value: workTypeLabels[payload.workType] ?? displayText(payload.workType), inline: true },
             { name: "ความสำคัญ", value: priorityLabels[payload.priority] ?? displayText(payload.priority), inline: true },
             { name: "🗓️ วันเริ่ม", value: displayDate(payload.startDate), inline: true },
@@ -159,5 +161,21 @@ export async function sendProjectTaskToDiscord(payload: DiscordTaskPayload) {
   }
   if (!message.id || !message.channel_id || !guildId)
     throw new Error("DISCORD_MESSAGE_INVALID");
-  return `https://discord.com/channels/${guildId}/${message.channel_id}/${message.id}`;
+  const messageUrl = `https://discord.com/channels/${guildId}/${message.channel_id}/${message.id}`;
+  // Keep each message within Discord's content and allowed-mentions limits.
+  for (let offset = 50; offset < mentionIds.length; offset += 50) {
+    const batch = mentionIds.slice(offset, offset + 50);
+    const extra = await fetch(webhookUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        username: "งานมาละโว้ย",
+        content: `👤 ผู้รับผิดชอบ: ${batch.map((id) => `<@${id}>`).join(" ")}\n${messageUrl}`,
+        allowed_mentions: { parse: [], users: batch },
+      }),
+      cache: "no-store",
+    });
+    if (!extra.ok) throw new Error(`DISCORD_${extra.status}`);
+  }
+  return messageUrl;
 }

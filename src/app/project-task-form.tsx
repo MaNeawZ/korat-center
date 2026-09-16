@@ -15,7 +15,7 @@ type InitialTask = {
   caseCode: string;
   workType: string;
   priority: string;
-  assigneeId: number | null;
+  assigneeIds: number[];
   status: string;
   startDate: string;
   dueDate: string;
@@ -72,9 +72,7 @@ export function ProjectTaskForm({
   const [projectId, setProjectId] = useState(
     initial?.projectId ?? 0,
   );
-  const [assigneeId, setAssigneeId] = useState<string>(
-    initial ? (initial.assigneeId === null ? "unassigned" : String(initial.assigneeId)) : "",
-  );
+  const [assigneeIds, setAssigneeIds] = useState<number[]>(initial?.assigneeIds ?? []);
   const project = projects.find((item) => item.id === projectId);
   const busy = useRef(false);
   const confirmed = useRef(false);
@@ -124,7 +122,7 @@ export function ProjectTaskForm({
           onChange={(event) => {
             const nextProjectId = Number(event.target.value);
             setProjectId(nextProjectId);
-            setAssigneeId("");
+            setAssigneeIds([]);
           }}
           required
         >
@@ -168,23 +166,33 @@ export function ProjectTaskForm({
           <option value="urgent">Urgent</option>
         </select>
       </label>
-      <label>
-        ผู้รับผิดชอบ
-        <select
-          name="assignee_id"
-          value={assigneeId || ""}
-          onChange={(event) => setAssigneeId(event.target.value)}
-          required
-        >
-          <option value="">เลือกผู้รับผิดชอบ</option>
-          <option value="unassigned">รอผู้รับผิดชอบ</option>
+      <fieldset className="task-assignee-picker">
+        <legend>ผู้รับผิดชอบ (เลือกได้หลายคน)</legend>
+        <p>{assigneeIds.length ? `เลือกแล้ว ${assigneeIds.length} คน` : "รอผู้รับผิดชอบ — ยังไม่ได้เลือกใคร"}</p>
+        <div className="task-assignee-options">
           {project?.members.map((member) => (
-            <option key={member.id} value={member.id}>
+            <label key={member.id}>
+              <input
+                type="checkbox"
+                name="assignee_ids"
+                value={member.id}
+                checked={assigneeIds.includes(member.id)}
+                onChange={(event) => setAssigneeIds((ids) => event.target.checked
+                  ? [...ids, member.id]
+                  : ids.filter((id) => id !== member.id))}
+              />
               {member.name}
-            </option>
+            </label>
           ))}
-        </select>
-      </label>
+          {!project && <p>เลือกโปรเจกต์เพื่อแสดงรายชื่อสมาชิก</p>}
+          {project && !project.members.length && <p>โปรเจกต์นี้ยังไม่มีสมาชิก</p>}
+        </div>
+        {assigneeIds.length > 0 && (
+          <button type="button" className="button secondary" onClick={() => setAssigneeIds([])}>
+            ล้างการเลือก / รอผู้รับผิดชอบ
+          </button>
+        )}
+      </fieldset>
       <label>
         สถานะ
         <select name="status" defaultValue={initial?.status ?? ""} required>

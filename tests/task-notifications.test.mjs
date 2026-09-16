@@ -45,6 +45,11 @@ function fixture() {
         if (column === "select" || column === "order") return true;
         const dot = filter.indexOf(".");
         const op = filter.slice(0, dot), value = filter.slice(dot + 1);
+        if (column === "app_project_task_assignees.user_id") {
+          assert.equal(op, "eq");
+          assert.match(url.searchParams.get("select"), /app_project_task_assignees!inner/);
+          return (row.assignee_ids ?? (row.assignee_id === null ? [] : [row.assignee_id])).includes(Number(value));
+        }
         if (op === "eq") return String(row[column]) === value;
         if (op === "neq") return String(row[column]) !== value;
         if (op === "in") return value.slice(1, -1).split(",").includes(String(row[column]));
@@ -53,12 +58,25 @@ function fixture() {
       return Response.json(matches);
     } },
   });
-  const { getAssignedTaskNotifications } = loadTS("src/lib/project-tasks.ts", {
+  const { getAssignedTaskNotifications, canEditProjectTask } = loadTS("src/lib/project-tasks.ts", {
     "@/lib/supabase": { getSupabaseAdmin: () => db },
     "@/lib/access": { isWorkspaceUser: (name) => name === "maneawz" },
   });
-  return { tasks, memberships, getAssignedTaskNotifications, fail: () => { fails = true; } };
+  return { tasks, memberships, getAssignedTaskNotifications, canEditProjectTask, fail: () => { fails = true; } };
 }
+
+test("additional assignees receive one notification and have editing rights", async () => {
+  const f = fixture();
+  f.tasks[4].assignee_ids = [8, 7];
+  const notifications = await f.getAssignedTaskNotifications(user);
+  assert.deepEqual(notifications.map((task) => task.id), [1, 2, 3, 5]);
+  const task = { assignees: [{ user_id: 8 }, { user_id: 7 }] };
+  assert.equal(f.canEditProjectTask(user, task), true);
+  assert.equal(f.canEditProjectTask({ ...user, id: 9 }, task), false);
+  assert.equal(f.canEditProjectTask({ ...user, id: 9, username: "maneawz" }, task), true);
+  f.tasks[4].status = "done";
+  assert.deepEqual((await f.getAssignedTaskNotifications(user)).map((task) => task.id), [1, 2, 3]);
+});
 
 test("only unfinished tasks assigned to the current user in accessible projects are returned", async () => {
   const f = fixture();

@@ -43,6 +43,14 @@ const collator = new Intl.Collator("th", {
   sensitivity: "base",
 });
 
+function assigneeNames(task: ProjectTask) {
+  return task.assignees.map((assignee) => assignee.app_users?.name ?? `#${assignee.user_id}`).join(", ") || "รอผู้รับผิดชอบ";
+}
+
+function isAssignedTo(task: ProjectTask, userId: number) {
+  return task.assignees.some((assignee) => assignee.user_id === userId);
+}
+
 function discordAppUrl(webUrl: string) {
   const match = webUrl.match(
     /^https:\/\/discord\.com\/channels\/([^/]+)\/([^/]+)\/([^/]+)$/,
@@ -69,12 +77,12 @@ export function ProjectTaskDataTable({
   const rows = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase("th");
     const filtered = tasks.filter((task) =>
-      (!onlyMine || task.assignee_id === currentUserId) &&
+      (!onlyMine || isAssignedTo(task, currentUserId)) &&
       [
         task.case_code,
         workTypeLabels[task.work_type],
         priorityLabels[task.priority],
-        task.app_users?.name ?? (task.assignee_id === null ? "รอผู้รับผิดชอบ" : task.assignee_id),
+        assigneeNames(task),
         statusLabels[task.status],
         task.start_date ?? "",
         task.due_date ?? "",
@@ -93,7 +101,7 @@ export function ProjectTaskDataTable({
       const value = (task: ProjectTask): string | number => {
         if (sortKey === "priority") return priorityRank[task.priority];
         if (sortKey === "assignee")
-          return task.app_users?.name ?? (task.assignee_id === null ? "รอผู้รับผิดชอบ" : task.assignee_id);
+          return assigneeNames(task);
         if (sortKey === "status") return statusRank[task.status];
         if (sortKey === "images") return task.images_b64.length;
         return task[sortKey] ?? "";
@@ -193,7 +201,7 @@ export function ProjectTaskDataTable({
                       {priorityLabels[task.priority]}
                     </span>
                   </td>
-                  <td>{task.app_users?.name ?? (task.assignee_id === null ? "รอผู้รับผิดชอบ" : `#${task.assignee_id}`)}</td>
+                  <td>{assigneeNames(task)}</td>
                   <td>
                     <span className={`task-status ${task.status}`}>
                       {statusLabels[task.status]}
@@ -239,7 +247,7 @@ export function ProjectTaskDataTable({
                   </td>
                   <td>
                     <div className="task-row-actions">
-                      {(canEditAll || task.assignee_id === currentUserId) && (
+                      {(canEditAll || isAssignedTo(task, currentUserId)) && (
                         <Link
                           className="table-edit-link"
                           href={`/dashboard/project-tasks/${task.id}/edit`}
@@ -247,7 +255,7 @@ export function ProjectTaskDataTable({
                           แก้ไข
                         </Link>
                       )}
-                      {(canEditAll || task.assignee_id === currentUserId) && (
+                      {(canEditAll || isAssignedTo(task, currentUserId)) && (
                         <ProjectTaskDeleteButton
                           action={deleteProjectTask.bind(null, task.id)}
                         />

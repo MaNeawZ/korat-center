@@ -9,6 +9,7 @@ import {
 } from "react";
 import { saveSeat, saveZone } from "./actions";
 import { SeatingMap, type MapView } from "./seating-map";
+import { EmployeePicker } from "./employee-picker";
 import {
   seatCode,
   type SeatAssignment,
@@ -100,6 +101,14 @@ function SeatEditor({
   const [confirmClear, setConfirmClear] = useState(false);
   function submit(clear: boolean) {
     setError("");
+    if (
+      !clear &&
+      mode === "employee" &&
+      !employees.some((employee) => employee.id === employeeId)
+    ) {
+      setError("กรุณาเลือกพนักงานจากผลการค้นหาก่อนบันทึก");
+      return;
+    }
     startTransition(async () => {
       try {
         const result = await saveSeat({
@@ -163,50 +172,22 @@ function SeatEditor({
                 />
               </label>
             ) : (
-              <label>
-                พนักงาน <span aria-hidden="true">*</span>
-                <select
-                  autoFocus
-                  required
-                  value={employeeId}
-                  onChange={(event) => setEmployeeId(event.target.value)}
-                >
-                  <option value="">เลือกพนักงาน</option>
-                  {assignment?.employee_id &&
-                    !employees.some(
-                      (employee) => employee.id === assignment.employee_id,
-                    ) && (
-                      <option value={assignment.employee_id} disabled>
-                        {assignment.occupant_name} (ไม่อยู่ในรายชื่อปัจจุบัน)
-                      </option>
-                    )}
-                  {employees.map((employee) => {
-                    const occupied = assignments.find(
-                      (seat) =>
-                        seat.employee_id === employee.id &&
-                        !(
-                          seat.zone_id === zone.id &&
-                          seat.seat_number === number
-                        ),
-                    );
-                    return (
-                      <option
-                        key={employee.id}
-                        value={employee.id}
-                        disabled={!!occupied}
-                      >
-                        {employee.first_name} {employee.last_name}
-                        {employee.nick_name
-                          ? ` (${employee.nick_name})`
-                          : ""} · {employee.id}
-                        {occupied
-                          ? ` — นั่ง ${seatCode(occupied.zone_id, occupied.seat_number)}`
-                          : ""}
-                      </option>
-                    );
-                  })}
-                </select>
-              </label>
+              <EmployeePicker
+                employees={employees}
+                assignments={assignments}
+                zoneId={zone.id}
+                seatNumber={number}
+                value={employeeId}
+                fallbackName={
+                  assignment?.employee_id === employeeId
+                    ? assignment?.occupant_name
+                    : undefined
+                }
+                onChange={(id) => {
+                  setEmployeeId(id);
+                  setError("");
+                }}
+              />
             )}
             <label>
               หมายเหตุ

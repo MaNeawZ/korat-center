@@ -31,6 +31,12 @@ export const pageCatalog = [
     icon: "EM",
   },
   {
+    key: "seating",
+    label: "ผังที่นั่ง",
+    href: "/dashboard/seating",
+    icon: "ST",
+  },
+  {
     key: "resigned_employees",
     label: "ข้อมูลพนักงานที่ลาออก",
     href: "/dashboard/resigned-employees",

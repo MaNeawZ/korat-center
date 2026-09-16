@@ -1,5 +1,11 @@
 # Supabase User CRUD
 
+## ตำแหน่งในผลประเมินพนักงานใหม่
+
+- รัน `supabase/migrations/025_employee_evaluation_position.sql` ใน Supabase SQL Editor หลัง migration 003 และก่อน deploy โค้ดนี้
+- รายการใหม่ต้องเลือกตำแหน่ง Dev, UX/UI, Tester หรือ BA โดยแสดงตำแหน่งในประวัติการประเมินด้วย รายการเดิมแสดง “ยังไม่ระบุ”
+- ทดสอบด้วย `node --test tests/evaluation-position.test.mjs`
+
 ## ผังที่นั่ง 3 โซน
 
 - รัน `supabase/migrations/023_seating_plan.sql` ใน Supabase SQL Editor หลัง migration 011 ก่อนใช้งานหน้าใหม่

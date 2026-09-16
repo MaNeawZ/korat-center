@@ -716,6 +716,13 @@ a {
   display: flex;
   flex-direction: column;
   z-index: 40;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #77839e var(--navy);
+}
+.sidebar > * {
+  flex-shrink: 0;
 }
 .sidebar-brand {
   display: flex;

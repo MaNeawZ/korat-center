@@ -1,0 +1,139 @@
+.questions {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.heading h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.description,
+.groupDescription {
+  margin: 8px 0 16px;
+  color: #555d72;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.group {
+  border-top: 1px solid var(--line);
+}
+
+.group summary {
+  display: list-item;
+  padding: 14px 0;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.group summary::marker,
+.list li::marker {
+  color: var(--indigo);
+  font-weight: 700;
+}
+
+.group summary:focus-visible,
+.questionButton:focus-visible {
+  outline: 2px solid var(--indigo);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.count {
+  color: #555d72;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.groupDescription {
+  margin-top: 0;
+}
+
+.list {
+  margin: 0 0 18px;
+  padding-left: 26px;
+  list-style: decimal;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.list li {
+  padding-left: 4px;
+}
+
+.list li + li {
+  margin-top: 8px;
+}
+
+.questionButton {
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.questionButton:hover:not(:disabled),
+.questionButton:focus-visible {
+  background: var(--indigo-soft);
+  color: var(--indigo);
+}
+
+.questionButton:disabled {
+  background: #f0f2f6;
+  color: #555d72;
+  cursor: default;
+}
+
+.added {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--sage-soft);
+  color: #275b43;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.error {
+  color: #ffb8b8;
+}
+
+.guidance {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--indigo);
+  border-radius: 0 8px 8px 0;
+  background: var(--indigo-soft);
+  color: #39477c;
+  font-size: 12px;
+}
+
+@media (max-width: 720px) {
+  .questions {
+    padding: 14px;
+  }
+}

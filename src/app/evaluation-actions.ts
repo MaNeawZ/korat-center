@@ -81,7 +81,7 @@ export async function updateEvaluation(id: number, formData: FormData) {
     redirect(`${go("error", "แก้ไขผลประเมินไม่สำเร็จ")}&edit=${id}#evaluation-form`);
   if (!data) redirect(go("error", "ไม่พบผลประเมินที่ต้องการแก้ไข"));
   revalidatePath(path);
-  redirect(`${go("success", "แก้ไขผลประเมินเรียบร้อยแล้ว")}#evaluation-${id}`);
+  redirect(`${go("success", "แก้ไขผลประเมินเรียบร้อยแล้ว")}#evaluation-history`);
 }
 export async function deleteEvaluation(id: number) {
   const actor = await requireUser();

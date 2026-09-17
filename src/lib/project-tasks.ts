@@ -15,6 +15,7 @@ export type ProjectTask = {
   start_date: string | null;
   due_date: string | null;
   note: string | null;
+  additional_details: string | null;
   images_b64: string[];
   created_by: number;
   created_at: string;

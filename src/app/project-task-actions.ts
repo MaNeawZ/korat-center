@@ -27,6 +27,7 @@ const schema = z.object({
   startDate: z.string().max(10),
   dueDate: z.string().max(10),
   note: z.string().max(10000),
+  additionalDetails: z.string().max(10000),
 });
 
 function parse(formData: FormData) {
@@ -40,6 +41,7 @@ function parse(formData: FormData) {
     startDate: formData.get("start_date") ?? "",
     dueDate: formData.get("due_date") ?? "",
     note: formData.get("note") ?? "",
+    additionalDetails: formData.get("additional_details") ?? "",
   });
 }
 
@@ -117,6 +119,7 @@ export async function createProjectTask(formData: FormData) {
       start_date: parsed.data.startDate || null,
       due_date: parsed.data.dueDate || null,
       note: parsed.data.note || null,
+      additional_details: parsed.data.additionalDetails || null,
       created_by: actor.id,
     },
   });
@@ -195,6 +198,7 @@ export async function updateProjectTask(id: number, formData: FormData) {
       start_date: parsed.data.startDate || null,
       due_date: parsed.data.dueDate || null,
       note: parsed.data.note || null,
+      additional_details: parsed.data.additionalDetails || null,
     },
   });
   if (error) redirect(go(editPath, "error", "แก้ไขงานไม่สำเร็จ"));

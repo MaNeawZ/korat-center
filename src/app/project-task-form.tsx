@@ -20,6 +20,7 @@ type InitialTask = {
   startDate: string;
   dueDate: string;
   note: string;
+  additionalDetails: string;
 };
 
 function TaskSubmit({ label }: { label: string }) {
@@ -222,6 +223,16 @@ export function ProjectTaskForm({
           rows={4}
           maxLength={10000}
           defaultValue={initial?.note}
+        />
+      </label>
+      <label className="span-2">
+        เพิ่มเติม
+        <textarea
+          name="additional_details"
+          rows={4}
+          maxLength={10000}
+          defaultValue={initial?.additionalDetails}
+          placeholder="บันทึกรายละเอียดการแก้เคส"
         />
       </label>
       <ProjectTaskFilePicker />

@@ -87,6 +87,7 @@ export function ProjectTaskDataTable({
         task.start_date ?? "",
         task.due_date ?? "",
         task.note ?? "",
+        task.additional_details ?? "",
         task.images_b64.some((value) =>
           value.startsWith("https://discord.com/channels/"),
         )
@@ -162,7 +163,7 @@ export function ProjectTaskDataTable({
               setQuery(event.target.value);
               setPage(1);
             }}
-            placeholder="ค้นหางาน ผู้รับผิดชอบ สถานะ วันที่ หรือหมายเหตุ..."
+            placeholder="ค้นหางาน ผู้รับผิดชอบ สถานะ วันที่ หมายเหตุ หรือเพิ่มเติม..."
           />
         </label>
       </div>

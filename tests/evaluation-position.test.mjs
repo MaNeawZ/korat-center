@@ -40,7 +40,7 @@ function updateFixture({ allowed = true, exists = true, failure = false } = {}) 
 
 test("edit updates the selected evaluation and preserves original evaluator and creation date", async () => {
   const f = updateFixture();
-  await assert.rejects(f.actions.updateEvaluation(42, f.form), /\?success=.*#evaluation-42/);
+  await assert.rejects(f.actions.updateEvaluation(42, f.form), /\?success=.*#evaluation-history/);
   assert.equal(f.writes.length, 1);
   const { id, data } = f.writes[0];
   assert.equal(id, 42);

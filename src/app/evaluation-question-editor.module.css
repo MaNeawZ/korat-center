@@ -1,0 +1,33 @@
+.dialog {
+  width: min(640px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 48px);
+  margin: auto;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--panel);
+  color: var(--ink);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.dialog::backdrop { background: #10182899; }
+.header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.header h2 { margin: 0; font-size: 21px; }
+.close { width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--line); cursor: pointer; font-size: 24px; }
+.scope { margin: 16px 0 8px; font-weight: 700; font-size: 13px; }
+.description { margin: 8px 0 16px; color: #555d72; font-size: 12px; line-height: 1.7; }
+.fields { display: grid; gap: 18px; min-width: 0; border: 0; padding: 0; margin: 0; }
+.dialog .input { background: #fff; color: var(--ink); border-color: var(--line); font-weight: 400; line-height: 1.7; }
+.dialog .input:focus { border-color: var(--indigo); }
+.question { margin: 0; padding: 16px; border-radius: 10px; background: var(--indigo-soft); line-height: 1.8; }
+.actions { display: flex; justify-content: flex-end; gap: 10px; }
+.error { margin: 0; color: #a93325; line-height: 1.7; font-size: 13px; }
+.dialog button:disabled { opacity: 0.55; cursor: wait; }
+.dialog button:focus-visible { outline: 2px solid var(--indigo); outline-offset: 3px; }
+
+@media (max-width: 480px) {
+  .dialog { padding: 18px; }
+  .actions { flex-wrap: wrap; }
+}

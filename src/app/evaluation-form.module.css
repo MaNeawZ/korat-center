@@ -122,6 +122,28 @@
   color: #ffb8b8;
 }
 
+.manageButton,
+.removeButton {
+  border: 0;
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.manageButton { background: var(--indigo-soft); color: var(--indigo); }
+.removeButton { background: var(--rose-soft); color: #914753; }
+.manageButton:focus-visible,
+.removeButton:focus-visible { outline: 2px solid var(--indigo); outline-offset: 3px; }
+.questionRow { display: flex; align-items: flex-start; gap: 8px; }
+.questionRow .questionButton { flex: 1; min-width: 0; }
+.questionActions { display: flex; flex-shrink: 0; gap: 6px; }
+.notice { padding: 10px; border-radius: 8px; background: var(--sage-soft); color: #275b43; font-size: 13px; }
+.bankMessage { padding: 10px; border-radius: 8px; background: var(--amber-soft); color: #80531f; font-size: 13px; }
+.group > .manageButton { margin-bottom: 14px; }
+
 .guidance {
   margin: 8px 0;
   padding: 10px 12px;
@@ -136,4 +158,6 @@
   .questions {
     padding: 14px;
   }
+  .questionRow { flex-wrap: wrap; }
+  .questionRow .questionButton { flex-basis: 100%; }
 }

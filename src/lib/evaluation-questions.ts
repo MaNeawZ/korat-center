@@ -1,3 +1,5 @@
+import type { EvaluationBankQuestion, EvaluationQuestionGroupId } from "./evaluation-question-bank";
+
 export type EvaluationRound = 7 | 15 | 30 | 90;
 
 type EvaluationQuestion = {
@@ -181,3 +183,22 @@ export const recurringDevEvaluationQuestions: EvaluationQuestionGroup = {
     { text: "พักเที่ยงกินข้าวไหน" },
   ],
 };
+
+// Used to seed the shared bank and keep evaluations usable before its migration.
+export function getDefaultEvaluationQuestions(): EvaluationBankQuestion[] {
+  const groups = Object.entries(devEvaluationQuestions).flatMap(([round, items]) =>
+    items.map((group, index) => ({
+      id: `dev-${round}-${index + 1}` as EvaluationQuestionGroupId,
+      questions: group.questions,
+    })),
+  );
+  groups.push({ id: "dev-common", questions: recurringDevEvaluationQuestions.questions });
+  return groups.flatMap((group) => group.questions.map((question, index) => ({
+    id: `${group.id}-${index + 1}`,
+    group_id: group.id,
+    text: question.text,
+    guidance: question.guidance ?? "",
+    sort_order: index + 1,
+    revision: "",
+  })));
+}

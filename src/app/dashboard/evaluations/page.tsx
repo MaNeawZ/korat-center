@@ -6,14 +6,15 @@ import { EvaluationForm } from "@/app/evaluation-form";
 import { Notification } from "@/app/notification";
 import { requireUser } from "@/lib/auth";
 import { getEvaluations } from "@/lib/evaluations";
+import { getEvaluationQuestionBank } from "@/lib/evaluation-question-data";
 import { requirePageAccess } from "@/lib/page-access";
 type Props = { searchParams: Promise<{ success?: string; error?: string; edit?: string }> };
 export const dynamic = "force-dynamic";
 export default async function Evaluations({ searchParams }: Props) {
   const actor = await requireUser();
   await requirePageAccess(actor, "evaluations");
-  const messages = await searchParams,
-    evaluations = await getEvaluations();
+  const messages = await searchParams;
+  const [evaluations, questionBank] = await Promise.all([getEvaluations(), getEvaluationQuestionBank()]);
   const today = new Date().toISOString().slice(0, 10);
   const canEdit = canAccessHr(actor.role, actor.username);
   const editing = messages.edit
@@ -43,6 +44,8 @@ export default async function Evaluations({ searchParams }: Props) {
           action={editing ? updateEvaluation.bind(null, editing.id) : createEvaluation}
           today={today}
           editing={editing}
+          questionBank={questionBank}
+          canManageQuestions={canEdit && questionBank.available}
         />
       </section>
       <section id="evaluation-history" className="evaluation-history">

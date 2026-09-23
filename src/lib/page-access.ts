@@ -12,6 +12,7 @@ const defaults: Record<string, PageKey[]> = {
     "users",
     "project_tasks",
     "evaluations",
+    "interviews",
     "employees",
     "seating",
     "resigned_employees",
@@ -25,6 +26,7 @@ const defaults: Record<string, PageKey[]> = {
   hr: [
     "project_tasks",
     "evaluations",
+    "interviews",
     "employees",
     "seating",
     "resigned_employees",
@@ -37,6 +39,7 @@ const defaults: Record<string, PageKey[]> = {
   center_head: [
     "project_tasks",
     "evaluations",
+    "interviews",
     "employees",
     "seating",
     "resigned_employees",

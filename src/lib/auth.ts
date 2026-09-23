@@ -39,4 +39,4 @@ export const getSession = cache(async (): Promise<AuthUser | null> => {
     session_version: user.session_version,
   };
 });
-export async function requireUser() { const user=await getSession(); if(!user) redirect("/?error=กรุณาเข้าสู่ระบบ"); return user; }
+export async function requireUser() { const user=await getSession(); if(!user) redirect(`/?error=${encodeURIComponent("กรุณาเข้าสู่ระบบ")}`); return user; }

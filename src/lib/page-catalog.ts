@@ -19,6 +19,12 @@ export const pageCatalog = [
     icon: "MY",
   },
   {
+    key: "interviews",
+    label: "สัมภาษณ์ Junior Dev",
+    href: "/dashboard/interviews",
+    icon: "IV",
+  },
+  {
     key: "evaluations",
     label: "ประเมินพนักงาน",
     href: "/dashboard/evaluations",

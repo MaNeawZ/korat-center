@@ -6,8 +6,10 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { hasPageAccess } from "@/lib/page-access";
 import { getSupabaseAdmin } from "@/lib/supabase";
-import { interviewSchema, summarizeInterview, type InterviewSaveResult } from "@/lib/interviews";
+import { interviewBaseSchema, createInterviewSchema, summarizeInterview, type InterviewSaveResult } from "@/lib/interviews";
 import { latestInterviewVersion, questionsForRole } from "@/lib/interview-questions";
+import { getInterviewQuestionSet } from "@/lib/interview-question-set-data";
+import { questionListSchema } from "@/lib/interview-question-sets";
 
 const identitySchema = z.object({ id: z.uuid(), revision: z.uuid().nullable() });
 const path = "/dashboard/interviews";
@@ -16,24 +18,17 @@ export async function saveInterview(identity: unknown, input: unknown): Promise<
   const actor = await requireUser();
   if (!(await hasPageAccess(actor, "interviews"))) return { success: false, message: "คุณไม่มีสิทธิ์บันทึกการสัมภาษณ์" };
   const key = identitySchema.safeParse(identity);
-  const parsed = interviewSchema.safeParse(input);
+  const parsed = interviewBaseSchema.safeParse(input);
   if (!key.success) return { success: false, message: "รหัสรายการไม่ถูกต้อง กรุณาเปิดรายการใหม่" };
   if (!parsed.success) return { success: false, message: parsed.error.issues[0]?.message ?? "กรุณาตรวจสอบข้อมูล" };
-  const value = parsed.data;
-  const summary = summarizeInterview(value.role, value.answers, value.version);
+  let value = parsed.data;
   const revision = randomUUID();
-  const payload = {
-    candidate_name: value.candidateName, candidate_code: value.candidateCode,
-    role: value.role, interview_date: value.interviewDate, interviewer: value.interviewer,
-    decision: value.decision, score: summary.ready ? Number(summary.total.toFixed(2)) : null,
-    document: value, question_snapshot: questionsForRole(value.role, value.version),
-    updated_by: actor.id, updated_at: new Date().toISOString(), revision,
-  };
   try {
     const db = getSupabaseAdmin();
+    let snapshot;
     if (key.data.revision) {
       const { data: current, error } = await db.from("app_junior_interviews")
-        .select("document").eq("id", key.data.id).eq("revision", key.data.revision).maybeSingle();
+        .select("document,question_snapshot").eq("id", key.data.id).eq("revision", key.data.revision).maybeSingle();
       if (error) return { success: false, message: "ตรวจสอบบันทึกเดิมไม่สำเร็จ กรุณาลองบันทึกอีกครั้ง" };
       if (!current) return { success: false, message: "รายการถูกแก้ไขจากหน้าต่างอื่นหรือถูกลบแล้ว กรุณาคัดลอกบันทึกไว้แล้วเปิดรายการใหม่" };
       const previous = current.document;
@@ -42,7 +37,34 @@ export async function saveInterview(identity: unknown, input: unknown): Promise<
       if (previous.version !== value.version && !upgradeDraft) {
         return { success: false, message: "เปลี่ยนชุดคำถามได้เฉพาะฉบับร่างไปเป็นรุ่นล่าสุด กรุณาบันทึกฉบับร่างก่อนเพิ่มคำถามใหม่" };
       }
+      if (previous.version === 3 && value.version === 3) {
+        if (previous.role === value.role) {
+          if (previous.questionSetId !== value.questionSetId) return { success: false, message: "บันทึกเดิมต้องใช้ชุดคำถามที่บันทึกไว้ เพื่อรักษาคะแนนย้อนหลัง" };
+          const stored = questionListSchema.safeParse(current.question_snapshot);
+          if (!stored.success) return { success: false, message: "ชุดคำถามที่บันทึกไว้ไม่สมบูรณ์ กรุณาติดต่อผู้ดูแล" };
+          snapshot = stored.data;
+        } else if (previous.decision !== "pending" || value.decision !== "pending") {
+          return { success: false, message: "กรุณาบันทึกเป็นฉบับร่างก่อนเปลี่ยนสายงาน" };
+        }
+      }
     }
+    if (value.version === 3 && !snapshot) {
+      if (!value.questionSetId) return { success: false, message: "กรุณาเลือกชุดคำถาม" };
+      const set = await getInterviewQuestionSet(value.questionSetId);
+      if (!set || set.role !== value.role) return { success: false, message: "ชุดคำถามไม่ตรงกับสายงานที่เลือก" };
+      snapshot = set.questions;
+    }
+    const validated = createInterviewSchema(snapshot).safeParse(value);
+    if (!validated.success) return { success: false, message: validated.error.issues[0]?.message ?? "กรุณาตรวจข้อมูลและคะแนน" };
+    value = validated.data;
+    const summary = summarizeInterview(value.role, value.answers, value.version, snapshot);
+    const payload = {
+      candidate_name: value.candidateName, candidate_code: value.candidateCode,
+      role: value.role, interview_date: value.interviewDate, interviewer: value.interviewer,
+      decision: value.decision, score: summary.ready ? Number(summary.total.toFixed(2)) : null,
+      document: value, question_snapshot: value.version === 3 ? snapshot : questionsForRole(value.role, value.version),
+      updated_by: actor.id, updated_at: new Date().toISOString(), revision,
+    };
     const result = key.data.revision
       ? await db.from("app_junior_interviews").update(payload).eq("id", key.data.id).eq("revision", key.data.revision).select("id").maybeSingle()
       : await db.from("app_junior_interviews").insert({ ...payload, id: key.data.id, created_by: actor.id }).select("id").single();

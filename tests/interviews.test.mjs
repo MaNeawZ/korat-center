@@ -19,15 +19,16 @@ function load(path, mocks = {}) {
 }
 const bank = load("src/lib/interview-questions.ts");
 const lib = load("src/lib/interviews.ts", { "./interview-questions": bank });
+const setsLib = load("src/lib/interview-question-sets.ts", { "./interview-questions": bank });
 const db = new PGlite();
 let actor, allowed, calls, failure;
 
 // Run the actual action's filters and mutations against an isolated PostgreSQL.
 function from(table) {
-  assert.equal(table, "app_junior_interviews");
+  assert.ok(["app_junior_interviews", "app_interview_question_sets"].includes(table));
   let mode = "select", payload, columns = "*";
-  const filters = [];
-  async function run() {
+  const filters = [], ordering = [];
+  async function run(single = true) {
     calls++;
     if (failure === "throw") throw new Error("Offline");
     if (failure) return { data: null, error: { code: failure } };
@@ -39,8 +40,9 @@ function from(table) {
     else if (mode === "delete") sql = `DELETE FROM ${table}`;
     else sql = `SELECT ${columns} FROM ${table}`;
     if (filters.length) sql += ` WHERE ${filters.map(([key, value]) => `${key}=${bind(value)}`).join(" AND ")}`;
+    if (mode === "select" && ordering.length) sql += ` ORDER BY ${ordering.join(",")}`;
     if (mode !== "select") sql += ` RETURNING ${columns}`;
-    try { const { rows } = await db.query(sql, values); return { data: rows[0] ?? null, error: null }; }
+    try { const { rows } = await db.query(sql, values); return { data: single ? rows[0] ?? null : rows, error: null }; }
     catch (error) { return { data: null, error }; }
   }
   const chain = {
@@ -49,19 +51,44 @@ function from(table) {
     delete() { mode = "delete"; return chain; },
     select(value) { columns = value; return chain; },
     eq(key, value) { filters.push([key, value]); return chain; },
+    order(key) { ordering.push(key); return chain; },
     single: run, maybeSingle: run,
+    then: (resolve, reject) => run(false).then(resolve, reject),
   };
   return chain;
 }
+const setsData = load("src/lib/interview-question-set-data.ts", {
+  "server-only": {}, "@/lib/supabase": { getSupabaseAdmin: () => ({ from }) },
+  "@/lib/interview-question-sets": setsLib,
+});
 const actions = load("src/app/dashboard/interviews/actions.ts", {
   "@/lib/auth": { requireUser: async () => { if (!actor) throw new Error("Login required"); return actor; } },
   "@/lib/page-access": { hasPageAccess: async () => allowed },
   "@/lib/supabase": { getSupabaseAdmin: () => ({ from }) },
   "@/lib/interviews": lib,
   "@/lib/interview-questions": bank,
+  "@/lib/interview-question-sets": setsLib,
+  "@/lib/interview-question-set-data": setsData,
   "next/cache": { revalidatePath: () => {} },
 });
 const migration = read("supabase/migrations/028_junior_interviews.sql");
+const setsMigration = read("supabase/migrations/029_interview_question_sets.sql");
+const setActions = load("src/app/dashboard/interviews/questions/actions.ts", {
+  "@/lib/auth": { requireUser: async () => { if (!actor) throw new Error("Login required"); return actor; } },
+  "@/lib/page-access": { hasPageAccess: async () => allowed },
+  "@/lib/interview-question-sets": setsLib,
+  "next/cache": { revalidatePath: () => {} },
+  "@/lib/supabase": { getSupabaseAdmin: () => ({ rpc: async (name, params) => {
+    calls++;
+    assert.equal(name, "save_interview_question_set");
+    if (failure === "throw") throw new Error("Offline");
+    if (failure) return { data: null, error: { code: failure } };
+    try {
+      const { rows } = await db.query("SELECT save_interview_question_set($1,$2,$3,$4) AS id", [params.p_role, params.p_expected_id, JSON.stringify(params.p_questions), params.p_actor]);
+      return { data: rows[0].id, error: null };
+    } catch (error) { return { data: null, error }; }
+  } }) },
+});
 const row = async (id) => (await db.query("SELECT * FROM app_junior_interviews WHERE id=$1", [id])).rows[0];
 function input(role = "frontend") { return { ...lib.newInterview("กรรมการทดสอบ", "2026-09-23"), candidateName: "ผู้สมัครทดสอบ", role }; }
 function completed(role, ratio = 1, version = bank.latestInterviewVersion) {
@@ -78,9 +105,12 @@ before(async () => {
   await db.exec("INSERT INTO app_users (id,name,username,email,password_hash,updated_at) VALUES (1,'Reviewer','reviewer','reviewer@example.test','unused',now())");
   await db.exec("INSERT INTO app_user_page_permissions (user_id,page_key,can_view) VALUES (1,'evaluations',false)");
   await db.exec(migration);
+  await db.exec(setsMigration);
 });
 beforeEach(async () => {
   await db.exec("TRUNCATE app_junior_interviews");
+  await db.exec("TRUNCATE app_interview_question_sets");
+  await db.exec(setsMigration);
   actor = { id: 1, role: "normal" }; allowed = true; calls = 0; failure = null;
 });
 after(() => db.close());
@@ -377,4 +407,182 @@ test("old scorecards render their own question version and only show upgrade for
   const final = render({ ...data, decision: "pass" });
   assert.doesNotMatch(final, /เพิ่มคำถามชุดใหม่ในฉบับร่างนี้/);
   assert.match(final, /100\.0/);
+});
+
+async function currentSet(role) {
+  const result = await setsData.getInterviewQuestionSets();
+  assert.equal(result.available, true);
+  return result.sets.find((set) => set.role === role);
+}
+function customInput(set, complete = false) {
+  const value = { ...lib.newInterview("กรรมการ", "2026-09-24", set), candidateName: "ผู้สมัครชุดแก้ไข" };
+  if (complete) value.answers = Object.fromEntries(set.questions.map((q) => [q.id, { ...lib.emptyAnswer(), score: q.maxScore, note: "อธิบายและยกตัวอย่างได้ครบ" }]));
+  return value;
+}
+
+test("editable banks seed separate role sets and restrict writes to the authorized RPC", async () => {
+  for (const role of bank.interviewRoles) {
+    const set = await currentSet(role);
+    assert.equal(set.questions.length, bank.questionsForRole(role, 2).length);
+    assert.ok(set.questions.every((q) => q.maxScore === q.criteria.length && !q.role && !q.roles));
+    assert.equal(setsLib.questionSetSchema.safeParse(set).success, true);
+  }
+  const { rows } = await db.query(`SELECT
+    has_table_privilege('anon','app_interview_question_sets','SELECT') AS public_read,
+    has_table_privilege('authenticated','app_interview_question_sets','UPDATE') AS browser_write,
+    has_table_privilege('service_role','app_interview_question_sets','UPDATE') AS direct_write,
+    has_table_privilege('service_role','app_interview_question_sets','SELECT') AS server_read,
+    has_function_privilege('authenticated','save_interview_question_set(text,uuid,jsonb,integer)','EXECUTE') AS browser_rpc,
+    has_function_privilege('service_role','save_interview_question_set(text,uuid,jsonb,integer)','EXECUTE') AS server_rpc`);
+  assert.deepEqual(rows[0], { public_read: false, browser_write: false, direct_write: false, server_read: true, browser_rpc: false, server_rpc: true });
+});
+
+test("editing, adding, deleting and ordering questions affects only the chosen role and survives migration reruns", async () => {
+  const frontend = await currentSet("frontend"), backend = await currentSet("backend"), fullstack = await currentSet("fullstack");
+  const questions = frontend.questions.filter((q) => q.id !== "fe-8");
+  questions[0] = { ...questions[0], title: "เล่าผลงาน Frontend ที่ออกแบบเอง", maxScore: 10, answer: "คำตอบใหม่เฉพาะสาย Frontend" };
+  const extra = { ...questions.find((q) => q.id === "fe-1"), id: randomUUID(), title: "คำถาม Frontend เพิ่มใหม่", maxScore: 8 };
+  questions.unshift(extra);
+  const result = await setActions.saveInterviewQuestionSet({ role: "frontend", revision: frontend.id, questions });
+  assert.equal(result.success, true);
+  assert.notEqual(result.set.id, frontend.id);
+  assert.equal((await currentSet("frontend")).questions[0].id, extra.id);
+  assert.equal((await currentSet("frontend")).questions[1].maxScore, 10);
+  assert.ok(!(await currentSet("frontend")).questions.some((q) => q.id === "fe-8"));
+  assert.deepEqual(await currentSet("backend"), backend);
+  assert.deepEqual(await currentSet("fullstack"), fullstack);
+  assert.deepEqual(await setsData.getInterviewQuestionSet(frontend.id), frontend);
+  await db.exec(setsMigration);
+  assert.equal((await currentSet("frontend")).id, result.set.id);
+  assert.deepEqual((await currentSet("frontend")).questions, result.set.questions);
+  assert.equal((await setActions.saveInterviewQuestionSet({ role: "frontend", revision: frontend.id, questions })).success, false);
+  assert.equal((await currentSet("frontend")).id, result.set.id);
+});
+
+test("editor rejects invalid scores, duplicate IDs, empty categories and missing core questions before persistence", async () => {
+  const set = await currentSet("backend");
+  const invalid = [
+    set.questions.map((q, i) => i ? q : { ...q, maxScore: 0 }),
+    set.questions.map((q, i) => i ? q : { ...q, maxScore: 21 }),
+    set.questions.map((q, i) => i ? q : { ...q, maxScore: 1.5 }),
+    set.questions.map((q, i) => i ? q : { ...q, title: " " }),
+    [...set.questions, set.questions[0]],
+    set.questions.filter((q) => q.category !== "project"),
+    set.questions.map((q) => ({ ...q, essential: false })),
+    set.questions.map((q, i) => i ? q : { ...q, role: "frontend" }),
+  ];
+  calls = 0;
+  for (const questions of invalid) assert.equal((await setActions.saveInterviewQuestionSet({ role: set.role, revision: set.id, questions })).success, false);
+  assert.equal(calls, 0);
+});
+
+test("question editing checks login and page access, and failed RPCs preserve the current set", async () => {
+  const set = await currentSet("backend");
+  const payload = { role: set.role, revision: set.id, questions: set.questions };
+  calls = 0; actor = null;
+  await assert.rejects(setActions.saveInterviewQuestionSet(payload), /Login required/);
+  actor = { id: 1, role: "normal" }; allowed = false;
+  assert.equal((await setActions.saveInterviewQuestionSet(payload)).success, false);
+  assert.equal(calls, 0);
+  allowed = true;
+  for (const code of ["42P01", "throw"]) {
+    failure = code;
+    assert.equal((await setActions.saveInterviewQuestionSet(payload)).success, false);
+    assert.equal((await setsData.getInterviewQuestionSets()).available, false);
+  }
+  failure = null;
+  actor = { id: 99999, role: "normal" };
+  assert.equal((await setActions.saveInterviewQuestionSet(payload)).success, false);
+  assert.deepEqual(await currentSet("backend"), set);
+  assert.equal((await db.query("SELECT count(*) FROM app_interview_question_sets WHERE role='backend'")).rows[0].count, 1);
+});
+
+test("custom maximum scores determine validation, totals, saved results and the printable scorecard", async () => {
+  const set = await currentSet("frontend");
+  const questions = set.questions.map((q) => q.id === "project-1" ? { ...q, maxScore: 20 } : q.id === "fe-1" ? { ...q, maxScore: 10 } : q);
+  const published = await setActions.saveInterviewQuestionSet({ role: "frontend", revision: set.id, questions });
+  assert.equal(published.success, true);
+  const latest = published.set;
+  const data = customInput(latest, true);
+  assert.equal(data.version, 3);
+  assert.equal(lib.summarizeInterview(data.role, data.answers, 3, latest.questions).total, 100);
+  data.answers["project-1"].score = 10;
+  data.answers["fe-1"].score = 5;
+  const summary = lib.summarizeInterview(data.role, data.answers, 3, latest.questions);
+  assert.ok(Math.abs(summary.total - (100 - 2.5 - 5 / 37 * 30)) < 1e-9);
+  assert.equal(lib.createInterviewSchema(latest.questions).safeParse(data).success, true);
+  const id = randomUUID();
+  const result = await actions.saveInterview({ id, revision: null }, { ...data, decision: "pass", decisionReason: "มีหลักฐานครบตามเกณฑ์ที่กำหนดใหม่" });
+  assert.equal(result.success, true);
+  const stored = await row(id);
+  assert.equal(Number(stored.score), Number(summary.total.toFixed(2)));
+  assert.equal(stored.question_snapshot.find((q) => q.id === "project-1").maxScore, 20);
+  const { InterviewForm } = load("src/app/dashboard/interviews/interview-form.tsx", {
+    "next/navigation": { useRouter: () => ({}) },
+    "next/link": { default: ({ children, ...props }) => React.createElement("a", props, children), __esModule: true },
+    "@/lib/interview-questions": bank, "@/lib/interviews": lib,
+    "./actions": {}, "./interviews.module.css": {},
+  });
+  const markup = renderToStaticMarkup(React.createElement(InterviewForm, { id, initial: stored.document, initialRevision: stored.revision, initialQuestions: stored.question_snapshot, questionSets: [latest] }));
+  assert.match(markup, /value="20"/);
+  assert.match(markup, /10\/20/);
+  assert.match(markup, /5\/10/);
+});
+
+test("editing the live bank cannot alter an existing interview or an interview already opened on an older revision", async () => {
+  const oldSet = await currentSet("backend");
+  const data = customInput(oldSet, true);
+  data.answers["be-6"].score = 1;
+  const id = randomUUID();
+  const first = await actions.saveInterview({ id, revision: null }, data);
+  assert.equal(first.success, true);
+  const before = await row(id);
+  const questions = oldSet.questions.filter((q) => q.id !== "be-6").map((q) => q.id === "be-1" ? { ...q, maxScore: 20, title: "REST API ที่เปลี่ยนคำถามแล้ว" } : q);
+  const edited = await setActions.saveInterviewQuestionSet({ role: "backend", revision: oldSet.id, questions });
+  assert.equal(edited.success, true);
+  assert.equal((await actions.saveInterview({ id, revision: first.revision }, { ...data, questionSetId: edited.set.id })).success, false);
+  const update = await actions.saveInterview({ id, revision: first.revision }, { ...data, concerns: "เพิ่มข้อความเท่านั้น" });
+  assert.equal(update.success, true);
+  const after = await row(id);
+  assert.deepEqual(after.question_snapshot, before.question_snapshot);
+  assert.equal(after.score, before.score);
+  assert.equal(after.document.answers["be-6"].score, 1);
+  const openedEarlierId = randomUUID();
+  assert.equal((await actions.saveInterview({ id: openedEarlierId, revision: null }, data)).success, true);
+  assert.equal((await row(openedEarlierId)).score, before.score);
+  const newId = randomUUID();
+  assert.equal((await actions.saveInterview({ id: newId, revision: null }, customInput(edited.set, true))).success, true);
+  assert.equal((await row(newId)).question_snapshot.some((q) => q.id === "be-6"), false);
+});
+
+test("clients cannot use another role's bank, forge question maxima, or swap a finalized interview's role", async () => {
+  const frontend = await currentSet("frontend"), backend = await currentSet("backend");
+  const data = customInput(frontend, true);
+  assert.equal((await actions.saveInterview({ id: randomUUID(), revision: null }, { ...data, role: "backend" })).success, false);
+  const forged = { ...data, answers: { ...data.answers, "fe-1": { ...lib.emptyAnswer(), score: 20 } }, question_snapshot: frontend.questions.map((q) => ({ ...q, maxScore: 20 })) };
+  assert.equal((await actions.saveInterview({ id: randomUUID(), revision: null }, forged)).success, false);
+  const id = randomUUID();
+  const final = await actions.saveInterview({ id, revision: null }, { ...data, decision: "pass", decisionReason: "ผ่านจากการประเมินตามคำถาม Frontend" });
+  assert.equal(final.success, true);
+  assert.equal((await actions.saveInterview({ id, revision: final.revision }, customInput(backend))).success, false);
+  const draft = await actions.saveInterview({ id, revision: final.revision }, data);
+  assert.equal(draft.success, true);
+  assert.equal((await actions.saveInterview({ id, revision: draft.revision }, customInput(backend))).success, true);
+  assert.equal((await row(id)).role, "backend");
+  assert.equal((await row(id)).score, null);
+  assert.ok(!(await row(id)).question_snapshot.some((q) => q.id === "fe-1"));
+});
+
+test("question editor renders independent role controls, editable maxima and the Frontend bank initially", async () => {
+  const { QuestionSetEditor } = load("src/app/dashboard/interviews/questions/question-set-editor.tsx", {
+    "@/lib/interview-questions": bank, "./actions": {},
+    "../interviews.module.css": {}, "./question-set-editor.module.css": {},
+  });
+  const sets = (await setsData.getInterviewQuestionSets()).sets;
+  const html = renderToStaticMarkup(React.createElement(QuestionSetEditor, { initialSets: sets }));
+  assert.match(html, /Frontend/); assert.match(html, /Backend/); assert.match(html, /Full Stack/);
+  assert.match(html, /คะแนนเต็มข้อนี้/);
+  assert.match(html, /type="number"[^>]*min="1"[^>]*max="20"/);
+  assert.match(html, /let, const และ var/);
+  assert.doesNotMatch(html, /INNER JOIN กับ LEFT JOIN/);
 });

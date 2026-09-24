@@ -22,7 +22,7 @@ export default async function InterviewsPage({ searchParams }: Props) {
     <main className={`shell ${styles.page}`}>
       <header className={styles.header}>
         <div><p className="eyebrow">JUNIOR DEVELOPER · INTERVIEW WORKSPACE</p><h1>มองเห็นศักยภาพ<br />ผ่านทุกบทสนทนา</h1><p>บันทึกการสัมภาษณ์เด็กจบใหม่ พร้อมคำถาม แนวคำตอบ และเกณฑ์ประเมินที่ชัดเจน</p></div>
-        <Link href="/dashboard/interviews/new" className={styles.primary}>+ เริ่มสัมภาษณ์ใหม่</Link>
+        <div className={styles.saveActions}><Link href="/dashboard/interviews/questions" className={styles.secondary}>จัดการคำถามและคะแนน</Link><Link href="/dashboard/interviews/new" className={styles.primary}>+ เริ่มสัมภาษณ์ใหม่</Link></div>
       </header>
       <div className={styles.overview}>
         <div><span>01 / ROLE-BASED</span><h2>คำถามตรงสายงาน</h2><p>Frontend · Backend · Full Stack</p></div>

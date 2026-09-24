@@ -3,26 +3,30 @@
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { interviewCategories, interviewRoles, latestInterviewVersion, questionsForRole, roleLabels, type InterviewCategory, type InterviewRole } from "@/lib/interview-questions";
+import { interviewCategories, interviewRoles, latestInterviewVersion, questionsForRole, questionMaxScore, roleLabels, type InterviewCategory, type InterviewQuestion, type InterviewRole } from "@/lib/interview-questions";
+import type { InterviewQuestionSet } from "@/lib/interview-question-sets";
 import { decisionLabels, emptyAnswer, summarizeInterview, type InterviewAnswer, type InterviewInput } from "@/lib/interviews";
 import { deleteInterview, saveInterview } from "./actions";
 import styles from "./interviews.module.css";
 
 const hintLabels = { none: "ยังไม่ได้ให้คำใบ้", partial: "เข้าใจบางส่วนหลังได้รับคำใบ้", applied: "นำไปใช้หรือคิดต่อได้", not_yet: "ยังต้องช่วยอธิบายเพิ่มเติม" };
 
-export function InterviewForm({ id, initial, initialRevision }: { id: string; initial: InterviewInput; initialRevision: string | null }) {
+export function InterviewForm({ id, initial, initialRevision, questionSets = [], initialQuestions = [] }: { id: string; initial: InterviewInput; initialRevision: string | null; questionSets?: InterviewQuestionSet[]; initialQuestions?: InterviewQuestion[] }) {
   const router = useRouter();
   const [data, setData] = useState(initial);
   const [revision, setRevision] = useState(initialRevision);
   const [saved, setSaved] = useState(JSON.stringify(initial));
+  const [pinnedQuestions, setPinnedQuestions] = useState(initialQuestions);
   const [active, setActive] = useState<InterviewCategory>("project");
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const [pending, startTransition] = useTransition();
   const questionSection = useRef<HTMLElement>(null);
   const dirty = JSON.stringify(data) !== saved;
-  const summary = summarizeInterview(data.role, data.answers, data.version);
-  const questions = questionsForRole(data.role, data.version);
   const savedData: InterviewInput = JSON.parse(saved);
+  const questions = data.version === 3
+    ? data.role === savedData.role ? pinnedQuestions : questionSets.find((set) => set.role === data.role)?.questions ?? []
+    : questionsForRole(data.role, data.version);
+  const summary = summarizeInterview(data.role, data.answers, data.version, questions);
   const canUpgrade = data.version < latestInterviewVersion && data.decision === "pending" && (!revision || savedData.decision === "pending");
   const needsUpgradeSave = !!revision && data.version !== savedData.version;
 
@@ -55,6 +59,18 @@ export function InterviewForm({ id, initial, initialRevision }: { id: string; in
   }
   function changeRole(role: InterviewRole) {
     if (role === data.role) return;
+    if (data.version === 3) {
+      if (revision && savedData.decision !== "pending") {
+        setMessage({ text: "กรุณาบันทึกเป็นฉบับร่างก่อนเปลี่ยนสายงาน", error: true });
+        return;
+      }
+      const setId = role === savedData.role ? savedData.questionSetId : questionSets.find((set) => set.role === role)?.id;
+      if (!setId) { setMessage({ text: "ยังโหลดชุดคำถามสายนี้ไม่ได้ กรุณาบันทึกงานแล้วเปิดหน้าใหม่", error: true }); return; }
+      if (Object.keys(data.answers).length && !window.confirm("คำถามแต่ละสายแยกกัน การเปลี่ยนสายจะล้างคำตอบและคะแนนที่กรอกในฟอร์มนี้ ต้องการเปลี่ยนหรือไม่?")) return;
+      setData((current) => ({ ...current, role, questionSetId: setId, answers: {}, decision: "pending" }));
+      setMessage(null);
+      return;
+    }
     const allowed = new Set(questionsForRole(role, data.version).map((q) => q.id));
     if (questions.some((q) => !allowed.has(q.id) && data.answers[q.id]) && !window.confirm("เปลี่ยนสายงานจะล้างคำตอบของข้อที่ไม่อยู่ในสายใหม่ ส่วนคำตอบที่ใช้ร่วมกันยังอยู่ ต้องการเปลี่ยนหรือไม่?")) return;
     setData((current) => ({ ...current, role, answers: Object.fromEntries(Object.entries(current.answers).filter(([id]) => allowed.has(id))), decision: "pending" }));
@@ -75,7 +91,7 @@ export function InterviewForm({ id, initial, initialRevision }: { id: string; in
         const result = await saveInterview({ id, revision }, submitted);
         setMessage({ text: result.message, error: !result.success });
         if (result.success) {
-          setRevision(result.revision); setData(submitted); setSaved(JSON.stringify(submitted));
+          setRevision(result.revision); setData(submitted); setSaved(JSON.stringify(submitted)); setPinnedQuestions(questions);
           if (!revision) router.replace(`/dashboard/interviews/${id}`, { scroll: false });
         }
       } catch { setMessage({ text: "บันทึกไม่สำเร็จ ข้อมูลยังอยู่ในฟอร์ม กรุณาลองใหม่", error: true }); }
@@ -94,7 +110,7 @@ export function InterviewForm({ id, initial, initialRevision }: { id: string; in
 
   return <main className={`shell ${styles.page}`}>
     <div className={styles.screenOnly}>
-      <Link className={styles.back} href="/dashboard/interviews">← ประวัติการสัมภาษณ์</Link>
+      <div className={styles.sectionHead}><Link className={styles.back} href="/dashboard/interviews">← ประวัติการสัมภาษณ์</Link><Link className={styles.textLink} href="/dashboard/interviews/questions">จัดการคำถามและคะแนน →</Link></div>
       <header className={styles.formHeader}><div><p className="eyebrow">FRESH GRADUATE · INTERVIEW SCORECARD</p><h1>{initialRevision ? "บันทึกการสัมภาษณ์" : "เริ่มสัมภาษณ์ใหม่"}</h1><p>ไม่รู้ไม่เป็นไร · มองหาวิธีคิด การเรียนรู้ และการลงมือทำ</p></div><span className={styles.badge}>ประมาณ 60–80 นาที</span></header>
       <form onSubmit={submit}>
         <fieldset disabled={pending} className={styles.fieldset}>
@@ -118,7 +134,7 @@ export function InterviewForm({ id, initial, initialRevision }: { id: string; in
             <div className={styles.mainColumn}>
               <section className={styles.card} ref={questionSection}>
                 <div className={styles.sectionHead}><div><span className={styles.kicker}>02 / INTERVIEW QUESTIONS</span><h2>บทสนทนาที่มีเป้าหมาย</h2></div><span className={styles.badge}>{summary.scored} / {summary.count} ข้อให้คะแนนแล้ว</span></div>
-                <div className={styles.tip}>ชุดคำถามรุ่น {data.version} · แต่ละเกณฑ์ที่พบ = 1 คะแนน ใช้คำอธิบายที่เทียบเท่ากันได้ เลือกข้ามข้อที่ไม่ได้ถามพร้อมเหตุผล และจดพฤติกรรมจริงอย่างน้อยหนึ่งข้อในแต่ละหมวด</div>
+                <div className={styles.tip}>{data.version === 3 ? `ชุดคำถาม ${roleLabels[data.role]} · ให้คะแนนตามคะแนนเต็มที่กำหนดรายข้อ โดยใช้เกณฑ์เป็นแนวทาง` : `ชุดคำถามรุ่น ${data.version} · แต่ละเกณฑ์ที่พบ = 1 คะแนน`} ใช้คำอธิบายที่เทียบเท่ากันได้ เลือกข้ามข้อที่ไม่ได้ถามพร้อมเหตุผล และจดพฤติกรรมจริงอย่างน้อยหนึ่งข้อในแต่ละหมวด{data.version === 3 && <p>รายการนี้ใช้ชุดคำถามที่เลือกตอนเริ่มสัมภาษณ์ การแก้ชุดคำถามหลักจะใช้กับการสัมภาษณ์ใหม่</p>}</div>
                 {data.version < latestInterviewVersion && <div className={styles.tip}><p>บันทึกนี้ใช้ชุดคำถามเดิมเพื่อรักษาคะแนนย้อนหลัง หากต้องการเพิ่มคำถามใหม่ ให้บันทึกเป็นฉบับร่างก่อนแล้วกดเพิ่มคำถาม</p>{canUpgrade && <button type="button" className={styles.secondary} onClick={upgradeQuestions}>เพิ่มคำถามชุดใหม่ในฉบับร่างนี้</button>}</div>}
                 {needsUpgradeSave && <p className={styles.tip}>กรุณาบันทึกฉบับร่างเพื่อยืนยันชุดคำถามรุ่นใหม่ก่อนสรุปผล</p>}
                 <nav className={styles.categoryTabs} aria-label="หมวดคำถาม">{summary.categories.map((category, index) => <button type="button" key={category.id} aria-current={active === category.id ? "step" : undefined} onClick={() => setActive(category.id)}><span>{String(index + 1).padStart(2, "0")}</span>{category.label}<small>{category.count}/{category.total}</small></button>)}</nav>
@@ -128,9 +144,9 @@ export function InterviewForm({ id, initial, initialRevision }: { id: string; in
                   {questions.filter((q) => q.category === active).map((q, index) => {
                     const value = data.answers[q.id] ?? emptyAnswer();
                     return <article className={`${styles.question} ${value.skipped ? styles.skipped : ""}`} key={q.id}>
-                      <div className={styles.questionTop}><span className={styles.questionNumber}>{String(index + 1).padStart(2, "0")}</span><div><div className={styles.questionTags}>{q.essential && <span>ข้อหลัก · ต้องประเมิน</span>}{q.advanced && <span>ท้าทาย · ข้ามได้</span>}<span>เต็ม {q.criteria.length} คะแนน</span></div><h4>{q.title}</h4><p>{q.evaluates}</p></div></div>
-                      <details className={styles.guide}><summary>แนวคำตอบ · คำถามต่อยอด · เกณฑ์ให้คะแนน</summary><div><strong>แนวทางการตอบ</strong><p>{q.answer}</p><strong>ถามต่อเพื่อดูวิธีคิด</strong><p>{q.followUp}</p><strong>เกณฑ์คะแนน — พบแต่ละข้อให้ 1 คะแนน</strong><ul>{q.criteria.map((criterion) => <li key={criterion}>{criterion}</li>)}</ul><p className={styles.small}>0 = หลังถามและให้โอกาสแล้ว ยังไม่พบเกณฑ์ใด · ยังไม่ได้ถามให้เว้นไว้หรือข้าม ไม่ให้ 0 แทน</p></div></details>
-                      <div className={styles.scoreRow}><fieldset className={styles.scorePicker} disabled={value.skipped}><legend>คะแนนข้อ {index + 1}</legend><div>{Array.from({ length: q.criteria.length + 1 }, (_, score) => <label key={score} className={value.score === score ? styles.selectedScore : ""}><input type="radio" name={`score-${q.id}`} checked={value.score === score} onChange={() => answer(q.id, { score })} value={score} /><span>{score}</span></label>)}<button type="button" className={styles.clear} onClick={() => answer(q.id, { score: null })}>ล้าง</button></div></fieldset>{!q.essential && <label className={styles.skipControl}><input type="checkbox" checked={value.skipped} onChange={(e) => answer(q.id, { skipped: e.target.checked, score: null })} />ข้ามข้อนี้</label>}</div>
+                      <div className={styles.questionTop}><span className={styles.questionNumber}>{String(index + 1).padStart(2, "0")}</span><div><div className={styles.questionTags}>{q.essential && <span>ข้อหลัก · ต้องประเมิน</span>}{q.advanced && <span>ท้าทาย · ข้ามได้</span>}<span>เต็ม {questionMaxScore(q)} คะแนน</span></div><h4>{q.title}</h4><p>{q.evaluates}</p></div></div>
+                      <details className={styles.guide}><summary>แนวคำตอบ · คำถามต่อยอด · เกณฑ์ให้คะแนน</summary><div><strong>แนวทางการตอบ</strong><p>{q.answer}</p><strong>ถามต่อเพื่อดูวิธีคิด</strong><p>{q.followUp}</p><strong>{data.version === 3 ? `เกณฑ์ประกอบคะแนน 0–${questionMaxScore(q)}: ได้ประมาณครึ่งเมื่อทำได้บางส่วน และเต็มเมื่อทำได้ครบ` : "เกณฑ์คะแนน — พบแต่ละข้อให้ 1 คะแนน"}</strong><ul>{q.criteria.map((criterion, i) => <li key={i}>{criterion}</li>)}</ul><p className={styles.small}>0 = หลังถามและให้โอกาสแล้ว ยังไม่พบเกณฑ์ใด · ยังไม่ได้ถามให้เว้นไว้หรือข้าม ไม่ให้ 0 แทน</p></div></details>
+                      <div className={styles.scoreRow}><fieldset className={styles.scorePicker} disabled={value.skipped}><legend>คะแนนข้อ {index + 1}</legend><div>{Array.from({ length: questionMaxScore(q) + 1 }, (_, score) => <label key={score} className={value.score === score ? styles.selectedScore : ""}><input type="radio" name={`score-${q.id}`} checked={value.score === score} onChange={() => answer(q.id, { score })} value={score} /><span>{score}</span></label>)}<button type="button" className={styles.clear} onClick={() => answer(q.id, { score: null })}>ล้าง</button></div></fieldset>{!q.essential && <label className={styles.skipControl}><input type="checkbox" checked={value.skipped} onChange={(e) => answer(q.id, { skipped: e.target.checked, score: null })} />ข้ามข้อนี้</label>}</div>
                       <label className={styles.notes}>{value.skipped ? "เหตุผลที่ข้าม *" : "คำตอบ / หลักฐานที่สังเกตได้"}<textarea rows={2} maxLength={3000} value={value.note} onChange={(e) => answer(q.id, { note: e.target.value })} placeholder={value.skipped ? "เช่น เลือกคำถามอื่นในหมวดเดียวกัน / เวลาไม่พอ" : "จดสิ่งที่ผู้สมัครพูด วิธีคิด หรือตัวอย่างที่ใช้ประกอบคะแนน..."} /></label>
                       {!value.skipped && <details className={styles.hint} open={value.hint !== "none" || !!value.hintNote || undefined}><summary>+ บันทึกการเรียนรู้หลังให้คำใบ้</summary><label>หลังอธิบายเพิ่มเติม ผู้สมัครทำอย่างไร?<select value={value.hint} onChange={(e) => answer(q.id, { hint: e.target.value as InterviewAnswer["hint"] })}>{Object.entries(hintLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label><label>คำใบ้ที่ให้ และคำตอบหลังได้รับคำใบ้<textarea rows={2} maxLength={1500} value={value.hintNote} onChange={(e) => answer(q.id, { hintNote: e.target.value })} placeholder="แยกสิ่งที่รู้เดิมกับสิ่งที่เพิ่งเรียนรู้ เพื่อนำไปประกอบคะแนนหมวดการเรียนรู้" /></label><p className={styles.small}>บันทึกนี้ไม่เพิ่มคะแนนอัตโนมัติ กรรมการประเมินตามหลักฐานในแต่ละหมวด</p></details>}
                     </article>;
@@ -156,7 +172,7 @@ export function InterviewForm({ id, initial, initialRevision }: { id: string; in
                 <progress max={summary.count} value={summary.scored + summary.skipped} aria-label="ความคืบหน้าการประเมิน" /><div className={styles.progressLabel}><span>ให้คะแนน {summary.scored} · ข้าม {summary.skipped}</span><span>{summary.count} ข้อ</span></div>
                 <div className={styles.scoreSplit}><div><small>ทักษะเทคนิค</small><strong>{summary.technical.toFixed(1)}<span> / 50</span></strong></div><div><small>วิธีคิด & ศักยภาพ</small><strong>{summary.potential.toFixed(1)}<span> / 50</span></strong></div></div>
                 <div className={styles.breakdown}>{summary.categories.map((category) => <div key={category.id}><div><span>{category.label}</span><b>{category.weighted.toFixed(1)} <small>/ {category.weight}</small></b></div><progress max={category.weight} value={category.weighted} aria-label={`คะแนน ${category.label}`} /><small>{category.count}/{category.total} ข้อ{!category.coverage ? ` · ต้องให้คะแนนอย่างน้อย ${Math.ceil(category.total / 2)} ข้อ` : ""}</small></div>)}</div>
-                <div className={styles.guidance}><strong>{summary.guidance}</strong><p>{summary.ready && !summary.basicsMet ? "ข้อหลักด้านโครงสร้างเว็บ ตัวแปร/ฟังก์ชัน/เงื่อนไข และ logic ควรได้อย่างน้อยครึ่งหนึ่งในแต่ละข้อ ตรวจด้วยโจทย์เพิ่มเติมก่อนสรุป" : "ใช้คะแนนร่วมกับหลักฐานและแผนพัฒนา กรรมการเป็นผู้เลือกผลผ่านหรือไม่ผ่าน"}</p></div>
+                <div className={styles.guidance}><strong>{summary.guidance}</strong><p>{summary.ready && !summary.basicsMet ? "ข้อที่กำหนดเป็นข้อหลักในหมวดพื้นฐานและการแก้ปัญหาควรได้อย่างน้อยครึ่งหนึ่งในแต่ละข้อ ตรวจด้วยโจทย์เพิ่มเติมก่อนสรุป" : "ใช้คะแนนร่วมกับหลักฐานและแผนพัฒนา กรรมการเป็นผู้เลือกผลผ่านหรือไม่ผ่าน"}</p></div>
                 <details className={styles.scoreGuide}><summary>วิธีคิดคะแนน & แนวทางตีความ</summary><p>แต่ละหมวด = คะแนนที่ได้ ÷ คะแนนเต็มของข้อที่ไม่ข้าม × น้ำหนักหมวด ข้อที่ยังไม่ให้คะแนนยังอยู่ในตัวหาร คะแนนจึงเปลี่ยนระหว่างสัมภาษณ์</p><p>80 ขึ้นไป: พื้นฐานและศักยภาพสูง<br />70–79: น่าสนใจ มีจุดฝึกเพิ่ม<br />60–69: พิจารณาศักยภาพเพิ่มเติม<br />ต่ำกว่า 60: ทบทวนพื้นฐานและหลักฐาน</p><p>Full Stack ใช้ชุดคำถาม end-to-end ของตัวเอง น้ำหนักเท่ากับสายอื่น ไม่ต้องตอบทุกข้อของทั้ง Frontend และ Backend</p></details>
               </section>
               <div className={styles.helpCard}><strong>มองหาคนที่เรียนรู้ต่อได้</strong><p>ให้เวลาคิด → ให้คำใบ้ → ถามให้ลองอธิบายกลับ → จดสิ่งที่เปลี่ยนไป</p><p>ไม่ให้คะแนนจากมหาวิทยาลัย ความมั่นใจ น้ำเสียง หรือคำตอบเปรียบตัวเองเป็นสัตว์</p></div>
@@ -176,7 +192,7 @@ export function InterviewForm({ id, initial, initialRevision }: { id: string; in
       <p>ผลกรรมการ: {decisionLabels[data.decision]} · คะแนน {summary.total.toFixed(1)}/100 {summary.ready ? "" : "(ยังประเมินไม่ครบ)"}{dirty ? " · มีข้อมูลที่ยังไม่ได้บันทึก" : ""}</p><p>แนวทางประกอบ: {summary.guidance}</p>
       <table><thead><tr><th>หมวด</th><th>คะแนน</th><th>ประเมินแล้ว</th></tr></thead><tbody>{summary.categories.map((c) => <tr key={c.id}><td>{c.label}</td><td>{c.weighted.toFixed(1)} / {c.weight}</td><td>{c.count}/{c.total} ข้อ</td></tr>)}</tbody></table>
       <h3>สรุปและเหตุผล</h3><p>เหตุผล: {data.decisionReason || "—"}</p><p>จุดแข็ง: {data.strengths || "—"}</p><p>ข้อกังวล: {data.concerns || "—"}</p><p>แผนพัฒนา: {data.developmentPlan || "—"}</p><p>คำถามผู้สมัคร: {data.candidateQuestions || "—"}</p>
-      {interviewCategories.map((c) => <section key={c.id}><h2>{c.label}</h2>{questions.filter((q) => q.category === c.id).map((q) => { const a = data.answers[q.id]; return <article key={q.id}><h3>{q.title}</h3><p>คะแนน: {a?.skipped ? "ข้าม" : a?.score == null ? "ยังไม่ประเมิน" : `${a.score}/${q.criteria.length}`} · {a?.note || "ไม่มีบันทึก"}</p>{a && (a.hint !== "none" || a.hintNote) && <p>หลังให้คำใบ้: {hintLabels[a.hint]} · {a.hintNote}</p>}</article>; })}</section>)}
+      {interviewCategories.map((c) => <section key={c.id}><h2>{c.label}</h2>{questions.filter((q) => q.category === c.id).map((q) => { const a = data.answers[q.id]; return <article key={q.id}><h3>{q.title}</h3><p>คะแนน: {a?.skipped ? "ข้าม" : a?.score == null ? "ยังไม่ประเมิน" : `${a.score}/${questionMaxScore(q)}`} · {a?.note || "ไม่มีบันทึก"}</p>{a && (a.hint !== "none" || a.hintNote) && <p>หลังให้คำใบ้: {hintLabels[a.hint]} · {a.hintNote}</p>}</article>; })}</section>)}
       <p>เกณฑ์รุ่น {data.version} · คะแนนเป็นข้อมูลประกอบการตัดสินใจของกรรมการ</p>
     </div>
   </main>;

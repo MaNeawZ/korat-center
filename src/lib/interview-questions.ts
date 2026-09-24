@@ -25,9 +25,14 @@ export type InterviewQuestion = {
   answer: string;
   followUp: string;
   criteria: string[];
+  maxScore?: number;
   essential?: boolean;
   advanced?: boolean;
 };
+
+export function questionMaxScore(question: InterviewQuestion) {
+  return question.maxScore ?? question.criteria.length;
+}
 
 // Version 1 is immutable: saved interviews retain their question/rubric snapshot.
 // Each criterion is worth one point; equivalent explanations earn equal credit.

@@ -15,7 +15,7 @@ export async function getInterviews(page: number, search: string, role: string, 
 
 export async function getInterview(id: string): Promise<InterviewRecord | null> {
   const { data, error } = await getSupabaseAdmin().from("app_junior_interviews")
-    .select("id,revision,document,created_by,created_at,updated_at").eq("id", id).maybeSingle();
+    .select("id,revision,document,question_snapshot,created_by,created_at,updated_at").eq("id", id).maybeSingle();
   if (error) throw new Error("ไม่สามารถโหลดผลสัมภาษณ์ได้ กรุณาลองใหม่");
   return data as InterviewRecord | null;
 }

@@ -1,0 +1,16 @@
+.roles { margin: 0 0 22px; }
+.weights { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin: 22px 0; }
+.weights > div { padding: 14px 10px; border: 1px solid #e0e7d9; border-radius: 10px; background: #fafcf7; }
+.weights strong { display: block; color: #34664b; font-size: 22px; }.weights small { font-size: 10px; font-weight: 400; }.weights span { display: block; font-size: 10px; line-height: 1.8; color: #788a6b; margin-top: 5px; }
+.workspace { display: grid; grid-template-columns: minmax(260px, .85fr) minmax(0, 1.5fr); gap: 22px; align-items: start; }
+.listPanel { position: sticky; top: 16px; }.listPanel > label { margin: 12px 0; }
+.questionList { display: grid; gap: 7px; max-height: 560px; overflow-y: auto; padding: 4px; margin-inline: -4px; }
+.questionList button { display: grid; gap: 6px; text-align: left; border: 1px solid #e7ebdf; background: #fcfdf9; border-radius: 8px; padding: 12px; color: #526147; }
+.questionList span { font-size: 12px; line-height: 1.8; overflow-wrap: anywhere; }.questionList small { font-size: 10px; color: #8b967d; }
+.questionList .active { background: #eef5e8; border-color: #7d9a64; box-shadow: 0 0 0 1px #7d9a64; }
+.fields { display: grid; gap: 18px; }.twoColumns { display: grid; grid-template-columns: 1fr 140px; gap: 15px; }
+.fields .check { display: flex; align-items: center; gap: 9px; }.check input { width: 16px; height: 16px; accent-color: #386d4e; }
+.controls { display: flex; gap: 8px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid #e4e9dc; }
+@media (max-width: 1100px) { .weights { grid-template-columns: repeat(3, minmax(0, 1fr)); }.workspace { grid-template-columns: minmax(230px, .8fr) minmax(0, 1fr); gap: 14px; }.twoColumns { grid-template-columns: 1fr; } }
+@media (max-width: 850px) { .workspace { grid-template-columns: 1fr; }.listPanel { position: static; }.questionList { max-height: 300px; }.twoColumns { grid-template-columns: 1fr 110px; } }
+@media (max-width: 500px) { .weights { grid-template-columns: repeat(2, minmax(0, 1fr)); }.twoColumns { grid-template-columns: 1fr; } }

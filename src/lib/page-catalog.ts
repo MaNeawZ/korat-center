@@ -13,6 +13,12 @@ export const pageCatalog = [
     icon: "TK",
   },
   {
+    key: "scrum",
+    label: "Scrum ทีม",
+    href: "/dashboard/scrum",
+    icon: "SC",
+  },
+  {
     key: "private_log",
     label: "บันทึกส่วนตัว",
     href: "/dashboard/my-log",
@@ -35,6 +41,12 @@ export const pageCatalog = [
     label: "ข้อมูลพนักงาน",
     href: "/dashboard/employees",
     icon: "EM",
+  },
+  {
+    key: "black_room",
+    label: "ห้องดำ",
+    href: "/dashboard/black-room",
+    icon: "BR",
   },
   {
     key: "seating",

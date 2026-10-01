@@ -9,6 +9,8 @@ import type { AuthUser } from "@/lib/users";
 
 const defaults: Record<string, PageKey[]> = {
   superadmin: [
+    "scrum",
+    "black_room",
     "users",
     "project_tasks",
     "evaluations",
@@ -22,8 +24,9 @@ const defaults: Record<string, PageKey[]> = {
     "employee_leave_history",
     "leave_import",
   ],
-  admin: ["users", "project_tasks"],
+  admin: ["users", "project_tasks", "scrum", "black_room"],
   hr: [
+    "scrum",
     "project_tasks",
     "evaluations",
     "interviews",
@@ -37,6 +40,7 @@ const defaults: Record<string, PageKey[]> = {
     "leave_import",
   ],
   center_head: [
+    "scrum",
     "project_tasks",
     "evaluations",
     "interviews",
@@ -49,7 +53,7 @@ const defaults: Record<string, PageKey[]> = {
     "employee_leave_history",
     "leave_import",
   ],
-  normal: ["project_tasks"],
+  normal: ["project_tasks", "scrum"],
 };
 
 export const getAllowedPageKeys = cache(async (

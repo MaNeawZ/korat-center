@@ -1,0 +1,20 @@
+.toolbar { flex-wrap: wrap; align-items: end; }
+.toolbar > label:first-child { flex: 1; min-width: min(260px, 100%); }
+.table { min-width: 1100px; }
+.secondary { display: block; margin-top: 5px; color: var(--muted); }
+.topic { min-width: 180px; max-width: 300px; white-space: normal; overflow-wrap: anywhere; }
+.badge { display: inline-block; padding: 6px 10px; border-radius: 99px; background: var(--indigo-soft); color: var(--indigo); white-space: nowrap; }
+.warning { background: #fff1cf; color: #805b17; }
+.editButton { border: 0; cursor: pointer; font-family: inherit; white-space: nowrap; }
+.notice { background: #e5f2e9; color: #356246; padding: 14px 18px; border-radius: 12px; }
+.modal { width: min(800px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); box-sizing: border-box;
+  padding: clamp(16px, 4vw, 32px); border: 1px solid var(--line); border-radius: 20px;
+  background: var(--panel); color: var(--ink); overflow-y: auto; }
+.modal::backdrop { background: rgba(23, 33, 61, 0.65); }
+.modalHeader { display: flex; justify-content: space-between; align-items: start; gap: 16px; margin-bottom: 24px; }
+.modalHeader h2 { margin: 0; }
+.modalHeader p { overflow-wrap: anywhere; }
+.fields { margin: 0; padding: 0; border: 0; min-width: 0; }
+.modalFooter { display: flex; justify-content: end; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+.metadata { color: var(--muted); font-size: 12px; margin-top: 18px; line-height: 1.7; }
+.error { color: #a34d55; background: #fae4e5; padding: 12px; border-radius: 10px; }

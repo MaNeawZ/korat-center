@@ -41,33 +41,35 @@ test("migration adds Defect for inserts and updates, preserves existing types an
   }
 });
 
-function actionFixture({ deniedMember = null, editable = true } = {}) {
+function actionFixture({ deniedMember = null, editable = true, accessible = true, discordFails = false, saveFails = false, status = "todo" } = {}) {
   const writes = [];
   const notifications = [];
-  const task = { id: 1, project_id: 1, assignee_id: 1, status: "todo", images_b64: [] };
+  const task = { id: 1, project_id: 1, case_code: "DEFECT-1", work_type: "defect", priority: "medium", assignees: [{ user_id: 1 }], note: "Original note", additional_details: "Existing details", status, images_b64: [] };
   const mocks = {
     "next/cache": { revalidatePath() {} },
     "next/navigation": { redirect: (url) => { throw new Error(`REDIRECT:${url}`); } },
     "@/lib/auth": { requireUser: async () => ({ id: 1, name: "Tester" }) },
     "@/lib/project-tasks": {
-      canAccessProject: async () => true,
+      canAccessProject: async () => accessible,
       canEditProjectTask: () => editable,
       isProjectMember: async (_projectId, id) => id !== deniedMember,
       getProjectTask: async () => task,
     },
     "@/lib/discord": { sendProjectTaskToDiscord: async (payload) => {
       notifications.push(payload);
+      if (discordFails) throw new Error("Discord unavailable");
       return "https://discord.com/channels/1/2/3";
     } },
     "@/lib/supabase": { getSupabaseAdmin: () => ({
       rpc: async (_name, data) => {
         writes.push({ ...data.p_task, assignee_ids: data.p_assignee_ids });
-        return { data: 1, error: null };
+        return { data: saveFails ? null : 1, error: saveFails ? { code: "fail" } : null };
       },
       from: () => ({
       update: (data) => {
         writes.push(data);
-        return { eq: async () => ({ error: null }) };
+        const chain = { error: null, eq: () => chain, select: () => ({ maybeSingle: async () => ({ data: saveFails ? null : { id: 1 }, error: null }) }) };
+        return chain;
       },
       select: () => ({
         eq: () => ({ single: async () => ({ data: { name: "Test" } }) }),
@@ -80,7 +82,7 @@ function actionFixture({ deniedMember = null, editable = true } = {}) {
   });
   const loadedModule = { exports: {} };
   vm.runInNewContext(compiled.outputText, {
-    module: loadedModule, exports: loadedModule.exports, File,
+    module: loadedModule, exports: loadedModule.exports, File, FormData,
     require: (name) => mocks[name] ?? require(name),
   });
   const form = new FormData();
@@ -90,6 +92,50 @@ function actionFixture({ deniedMember = null, editable = true } = {}) {
   })) form.set(key, value);
   return { actions: loadedModule.exports, form, writes, notifications };
 }
+
+test("inline edit returns without redirect and keeps Discord failures distinct from save failures", async () => {
+  for (const options of [{}, { discordFails: true }, { saveFails: true }, { editable: false }, { deniedMember: 1 }]) {
+    const { actions, form, writes, notifications } = actionFixture(options);
+    const result = await actions.updateProjectTaskInline(1, form);
+    const saved = !options.saveFails && options.editable !== false && !options.deniedMember;
+    assert.equal(result.saved, saved);
+    assert.equal(!!result.warning, !!options.discordFails);
+    assert.equal(!!result.error, !saved);
+    if (options.editable === false || options.deniedMember) assert.equal(writes.length, 0);
+    if (!saved) assert.equal(notifications.length, 0);
+  }
+});
+
+test("quick close changes only status and resolution details, preserving notes and assignees", async () => {
+  const { actions, writes, notifications } = actionFixture();
+  const form = new FormData();
+  form.set("additional_details", "แก้ไขและตรวจสอบแล้ว");
+  form.set("note", "Must not overwrite");
+  form.set("assignee_ids", "999");
+  const result = await actions.closeProjectTaskInline(1, form);
+  assert.equal(result.saved, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(writes[0])), { status: "done", additional_details: "แก้ไขและตรวจสอบแล้ว" });
+  assert.equal(notifications[0].previousStatus, "todo");
+  assert.equal(notifications[0].status, "done");
+  assert.equal(notifications[0].note, "Original note");
+  assert.equal(notifications[0].assignees[0].name, "User 1");
+});
+
+test("quick close enforces permissions, validates details and handles failed saves and Discord", async () => {
+  for (const options of [{ editable: false }, { accessible: false }, { status: "done" }, { saveFails: true }, { tooLong: true }, { discordFails: true }]) {
+    const { actions, writes, notifications } = actionFixture(options);
+    const form = new FormData();
+    form.set("additional_details", options.tooLong ? "x".repeat(10001) : "Resolved");
+    const result = await actions.closeProjectTaskInline(1, form);
+    assert.equal(result.saved, !!options.discordFails);
+    if (options.discordFails) assert.match(result.warning, /ปิดเคสแล้ว/);
+    else {
+      assert.ok(result.error);
+      assert.equal(notifications.length, 0);
+      if (!options.saveFails) assert.equal(writes.length, 0);
+    }
+  }
+});
 
 for (const mode of ["create", "update"]) {
   test(`${mode} saves all assignees once and includes every name in Discord`, async () => {

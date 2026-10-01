@@ -2073,6 +2073,31 @@ textarea:focus {
 .project-task-table {
   min-width: 1350px;
 }
+.project-task-modal {
+  width: min(760px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  box-sizing: border-box;
+  padding: clamp(16px, 4vw, 32px);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--panel);
+  color: inherit;
+  overflow-y: auto;
+}
+.project-task-modal::backdrop { background: rgba(23, 33, 61, 0.6); }
+.project-task-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.project-task-modal-header h2 { margin: 0; }
+.project-task-modal-header p { margin: 8px 0 0; overflow-wrap: anywhere; }
+.project-task-modal-footer { display: flex; justify-content: end; margin-top: 16px; }
+.task-row-actions button.table-edit-link { border: 0; cursor: pointer; font-family: inherit; }
+.task-close-button { background: #e5f2e9; color: #356246; }
+.task-table-notice { padding: 12px 18px; margin: 0; }
 .project-task-table .table-long-text {
   min-width: 220px;
   max-width: 300px;

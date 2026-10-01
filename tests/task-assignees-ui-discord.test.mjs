@@ -43,15 +43,19 @@ test("table displays every assignee and lets the second assignee edit", () => {
   const { ProjectTaskDataTable } = load("app/project-task-data-table.tsx", {
     "@/app/project-task-actions": { deleteProjectTask: async () => {} },
     "@/app/project-task-delete-button": { ProjectTaskDeleteButton: () => null },
+    "@/app/project-task-modal": { ProjectTaskModal: () => null },
   });
   const task = {
     id: 5, case_code: "CASE", work_type: "defect", priority: "medium", status: "todo", images_b64: [],
     assignees: [{ user_id: 1, app_users: { name: "One" } }, { user_id: 2, app_users: { name: "Two" } }],
   };
-  const render = (id) => renderToStaticMarkup(React.createElement(ProjectTaskDataTable, { tasks: [task], currentUserId: id, canEditAll: false }));
+  const render = (id, status = "todo", canEditAll = false) => renderToStaticMarkup(React.createElement(ProjectTaskDataTable, { tasks: [{ ...task, status }], projects: [], currentUserId: id, canEditAll }));
   assert.match(render(2), /One, Two/);
-  assert.match(render(2), /href="\/dashboard\/project-tasks\/5\/edit"/);
-  assert.doesNotMatch(render(3), /href="\/dashboard\/project-tasks\/5\/edit"/);
+  assert.match(render(2), /aria-label="แก้ไขเคส CASE" aria-haspopup="dialog"/);
+  assert.match(render(2), /aria-label="ปิดเคส CASE" aria-haspopup="dialog"/);
+  assert.doesNotMatch(render(3), /aria-label="(?:แก้ไข|ปิด)เคส CASE"/);
+  assert.doesNotMatch(render(2, "done"), /aria-label="ปิดเคส CASE"/);
+  assert.match(render(3, "todo", true), /aria-label="ปิดเคส CASE"/);
 });
 
 test("Discord includes all names, deduplicates valid mentions and handles no assignees", async () => {

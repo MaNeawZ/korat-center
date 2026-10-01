@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
+import { ProjectTaskModal } from "@/app/project-task-modal";
+import type { ProjectOption } from "@/app/project-task-form";
 import { deleteProjectTask } from "@/app/project-task-actions";
 import { ProjectTaskDeleteButton } from "@/app/project-task-delete-button";
 import type { ProjectTask } from "@/lib/project-tasks";
@@ -64,11 +65,15 @@ export function ProjectTaskDataTable({
   tasks,
   currentUserId,
   canEditAll,
+  projects,
 }: {
   tasks: ProjectTask[];
   currentUserId: number;
   canEditAll: boolean;
+  projects: ProjectOption[];
 }) {
+  const [activeTask, setActiveTask] = useState<{ task: ProjectTask; mode: "edit" | "close" } | null>(null);
+  const [notice, setNotice] = useState<{ message: string; warning: boolean } | null>(null);
   const [query, setQuery] = useState("");
   const [onlyMine, setOnlyMine] = useState(false);
   const [sortKey, setSortKey] = useState<SortKey>("case_code");
@@ -142,6 +147,7 @@ export function ProjectTaskDataTable({
 
   return (
     <div className="data-table-panel">
+      {notice && <p role={notice.warning ? "alert" : "status"} className="task-table-notice">{notice.message}</p>}
       <div className="data-table-toolbar">
         <button
           type="button"
@@ -249,12 +255,20 @@ export function ProjectTaskDataTable({
                   <td>
                     <div className="task-row-actions">
                       {(canEditAll || isAssignedTo(task, currentUserId)) && (
-                        <Link
+                        <button
+                          type="button"
                           className="table-edit-link"
-                          href={`/dashboard/project-tasks/${task.id}/edit`}
+                          aria-label={`แก้ไขเคส ${task.case_code}`}
+                          aria-haspopup="dialog"
+                          onClick={() => setActiveTask({ task, mode: "edit" })}
                         >
                           แก้ไข
-                        </Link>
+                        </button>
+                      )}
+                      {(canEditAll || isAssignedTo(task, currentUserId)) && task.status !== "done" && (
+                        <button type="button" className="table-edit-link task-close-button"
+                          aria-label={`ปิดเคส ${task.case_code}`} aria-haspopup="dialog"
+                          onClick={() => setActiveTask({ task, mode: "close" })}>ปิดเคส</button>
                       )}
                       {(canEditAll || isAssignedTo(task, currentUserId)) && (
                         <ProjectTaskDeleteButton
@@ -301,6 +315,9 @@ export function ProjectTaskDataTable({
           </button>
         </div>
       </footer>
+      {activeTask && <ProjectTaskModal task={activeTask.task} mode={activeTask.mode} projects={projects}
+        onClose={() => setActiveTask(null)}
+        onSaved={(message, warning) => { setNotice({ message, warning }); setActiveTask(null); }} />}
     </div>
   );
 }

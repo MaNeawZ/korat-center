@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import Swal from "sweetalert2";
 import { ProjectTaskFilePicker } from "@/app/project-task-file-picker";
 
-type ProjectOption = {
+export type ProjectOption = {
   id: number;
   name: string;
   members: { id: number; name: string }[];
@@ -64,12 +64,18 @@ export function ProjectTaskForm({
   action,
   initial,
   submitLabel = "เพิ่มงาน",
+  inline = false,
+  onPendingChange,
 }: {
   projects: ProjectOption[];
   action: (formData: FormData) => Promise<void>;
   initial?: InitialTask;
   submitLabel?: string;
+  inline?: boolean;
+  onPendingChange?: (pending: boolean) => void;
 }) {
+  const [inlinePending, setInlinePending] = useState(false);
+  const [inlineError, setInlineError] = useState("");
   const [projectId, setProjectId] = useState(
     initial?.projectId ?? 0,
   );
@@ -88,7 +94,30 @@ export function ProjectTaskForm({
         }
       }}
       className="work-form project-task-form"
+      inert={inlinePending}
+      aria-busy={inlinePending}
       onSubmit={async (event) => {
+        if (inline) {
+          event.preventDefault();
+          if (busy.current) return;
+          const formData = new FormData(event.currentTarget);
+          busy.current = true;
+          setInlineError("");
+          setInlinePending(true);
+          onPendingChange?.(true);
+          startTransition(async () => {
+            try {
+              await action(formData);
+            } catch (error) {
+              setInlineError(error instanceof Error ? error.message : "บันทึกไม่สำเร็จ กรุณาลองอีกครั้ง");
+            } finally {
+              busy.current = false;
+              setInlinePending(false);
+              onPendingChange?.(false);
+            }
+          });
+          return;
+        }
         if (confirmed.current) {
           confirmed.current = false;
           return;
@@ -236,7 +265,14 @@ export function ProjectTaskForm({
         />
       </label>
       <ProjectTaskFilePicker />
-      <TaskSubmit label={submitLabel} />
+      {inline ? (
+        <div className="span-2" aria-busy={inlinePending}>
+          {inlineError && <p role="alert">{inlineError}</p>}
+          <button className="button primary" type="submit" disabled={inlinePending}>
+            {inlinePending ? "กำลังบันทึกและแจ้ง Discord…" : submitLabel}
+          </button>
+        </div>
+      ) : <TaskSubmit label={submitLabel} />}
     </form>
   );
 }

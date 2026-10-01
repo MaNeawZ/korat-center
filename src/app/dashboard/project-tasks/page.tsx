@@ -98,6 +98,7 @@ export default async function ProjectTasks({ searchParams }: Props) {
               tasks={tasks}
               currentUserId={actor.id}
               canEditAll={isWorkspaceUser(actor.username)}
+              projects={projectOptions}
             />
           </section>
         </>

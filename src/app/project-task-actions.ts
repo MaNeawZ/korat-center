@@ -165,26 +165,34 @@ export async function createProjectTask(formData: FormData) {
 }
 
 export async function updateProjectTask(id: number, formData: FormData) {
+  const result = await updateProjectTaskInline(id, formData);
+  const target = result.saved
+    ? `${path}?project=${result.projectId}`
+    : `${path}/${id}/edit`;
+  redirect(go(target, result.error || result.warning ? "error" : "success",
+    result.error || result.warning || "แก้ไขงานเรียบร้อยแล้ว"));
+}
+
+export async function updateProjectTaskInline(id: number, formData: FormData) {
   const actor = await requireUser();
   const task = await getProjectTask(id);
-  const editPath = `${path}/${id}/edit`;
   if (
     !task ||
     !canEditProjectTask(actor, task) ||
     !(await canAccessProject(actor, task.project_id))
   )
-    redirect(go(path, "error", "คุณไม่มีสิทธิ์แก้ไขงานนี้"));
+    return { saved: false, error: "คุณไม่มีสิทธิ์แก้ไขงานนี้" };
   const parsed = parse(formData);
   if (!parsed.success)
-    redirect(go(editPath, "error", "กรุณากรอกข้อมูลงานให้ถูกต้อง"));
+    return { saved: false, error: "กรุณากรอกข้อมูลงานให้ถูกต้อง" };
   if (!(await canAccessProject(actor, parsed.data.projectId)))
-    redirect(go(editPath, "error", "คุณไม่ได้เป็นสมาชิกโปรเจกต์นี้"));
+    return { saved: false, error: "คุณไม่ได้เป็นสมาชิกโปรเจกต์นี้" };
   if ((await Promise.all(parsed.data.assigneeIds.map((id) => isProjectMember(parsed.data.projectId, id)))).includes(false))
-    redirect(go(editPath, "error", "ผู้รับผิดชอบไม่ได้เป็นสมาชิกโปรเจกต์"));
+    return { saved: false, error: "ผู้รับผิดชอบไม่ได้เป็นสมาชิกโปรเจกต์" };
   try {
     getFiles(formData);
   } catch {
-    redirect(go(editPath, "error", "ไฟล์แนบต้องไม่เกิน 5 ไฟล์ และรวมไม่เกิน 5 MB"));
+    return { saved: false, error: "ไฟล์แนบต้องไม่เกิน 5 ไฟล์ และรวมไม่เกิน 5 MB" };
   }
   const { error } = await getSupabaseAdmin().rpc("save_project_task", {
     p_task_id: id,
@@ -201,8 +209,7 @@ export async function updateProjectTask(id: number, formData: FormData) {
       additional_details: parsed.data.additionalDetails || null,
     },
   });
-  if (error) redirect(go(editPath, "error", "แก้ไขงานไม่สำเร็จ"));
-  const target = `${path}?project=${parsed.data.projectId}`;
+  if (error) return { saved: false, error: "แก้ไขงานไม่สำเร็จ" };
   let discordMessageUrl: string;
   try {
     discordMessageUrl = await notifyDiscord(
@@ -213,7 +220,7 @@ export async function updateProjectTask(id: number, formData: FormData) {
     );
   } catch {
     revalidatePath(path);
-    redirect(go(target, "error", "บันทึกงานแล้ว แต่ส่งแจ้งเตือนไป Discord ไม่สำเร็จ"));
+    return { saved: true, projectId: parsed.data.projectId, warning: "บันทึกงานแล้ว แต่ส่งแจ้งเตือนไป Discord ไม่สำเร็จ" };
   }
   const { error: linkError } = await getSupabaseAdmin()
     .from("app_project_tasks")
@@ -221,16 +228,45 @@ export async function updateProjectTask(id: number, formData: FormData) {
     .eq("id", id);
   if (linkError) {
     revalidatePath(path);
-    redirect(go(target, "error", "บันทึกงานและแจ้ง Discord แล้ว แต่บันทึกลิงก์ข้อความไม่สำเร็จ"));
+    return { saved: true, projectId: parsed.data.projectId, warning: "บันทึกงานและแจ้ง Discord แล้ว แต่บันทึกลิงก์ข้อความไม่สำเร็จ" };
   }
   revalidatePath(path);
-  redirect(
-    go(
-      `${path}?project=${parsed.data.projectId}`,
-      "success",
-      "แก้ไขงานเรียบร้อยแล้ว",
-    ),
-  );
+  return { saved: true, projectId: parsed.data.projectId };
+}
+
+export async function closeProjectTaskInline(id: number, formData: FormData) {
+  const actor = await requireUser();
+  const task = await getProjectTask(id);
+  if (!task || !canEditProjectTask(actor, task) ||
+    !(await canAccessProject(actor, task.project_id)))
+    return { saved: false, error: "คุณไม่มีสิทธิ์ปิดเคสนี้" };
+  if (task.status === "done")
+    return { saved: false, error: "เคสนี้ปิดแล้ว กรุณาตรวจสอบรายการอีกครั้ง" };
+  const details = z.string().max(10000).safeParse(formData.get("additional_details") ?? "");
+  if (!details.success)
+    return { saved: false, error: "รายละเอียดการแก้เคสต้องไม่เกิน 10,000 ตัวอักษร" };
+  const db = getSupabaseAdmin();
+  const { data: updated, error } = await db.from("app_project_tasks")
+    .update({ status: "done", additional_details: details.data || null })
+    .eq("id", id).eq("status", task.status).select("id").maybeSingle();
+  if (error || !updated) return { saved: false, error: "ปิดเคสไม่สำเร็จ กรุณาตรวจสอบรายการอีกครั้ง" };
+  revalidatePath(path);
+  let discordMessageUrl: string;
+  try {
+    discordMessageUrl = await notifyDiscord(new FormData(), {
+      projectId: task.project_id, caseCode: task.case_code,
+      workType: task.work_type, priority: task.priority,
+      assigneeIds: task.assignees.map((assignee) => assignee.user_id),
+      status: "done", startDate: task.start_date ?? "", dueDate: task.due_date ?? "",
+      note: task.note ?? "", additionalDetails: details.data,
+    }, actor.name, task.status);
+  } catch {
+    return { saved: true, warning: "ปิดเคสแล้ว แต่ส่งแจ้งเตือนไป Discord ไม่สำเร็จ" };
+  }
+  const { error: linkError } = await db.from("app_project_tasks")
+    .update({ images_b64: [discordMessageUrl, ...task.images_b64] }).eq("id", id);
+  revalidatePath(path);
+  return { saved: true, warning: linkError ? "ปิดเคสและแจ้ง Discord แล้ว แต่บันทึกลิงก์ข้อความไม่สำเร็จ" : undefined };
 }
 
 export async function deleteProjectTask(id: number) {

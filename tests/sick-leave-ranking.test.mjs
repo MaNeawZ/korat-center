@@ -1,11 +1,9 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import vm from "node:vm";
-import ts from "typescript";
 import { createClient } from "@supabase/supabase-js";
+import { loadLeaveModule } from "./helpers/leave-modules.mjs";
 
-function fixture(rows, fail = false) {
+function fixture(rows, fail = false, employees = [{ id: "A", first_name: "Test", last_name: "Employee" }]) {
   const requests = [];
   const db = createClient("https://test.supabase.co", "test-key", {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -14,7 +12,8 @@ function fixture(rows, fail = false) {
       requests.push(url);
       if (fail) return Response.json({ message: "Unavailable" }, { status: 400 });
       if (url.pathname.endsWith("app_employees"))
-        return Response.json([{ id: "A", first_name: "Test", last_name: "Employee" }]);
+        return Response.json(employees.filter((employee) =>
+          url.searchParams.get("id").slice(4, -1).split(",").includes(employee.id)));
       assert.equal(url.searchParams.get("select"), "employee_id,count_leave");
       assert.equal(url.searchParams.get("order"), "id.asc");
       assert.equal(url.searchParams.get("leave_type_name"), "like.ลาป่วย%");
@@ -27,24 +26,32 @@ function fixture(rows, fail = false) {
       return Response.json(matched.slice(offset, offset + limit));
     } },
   });
-  const source = readFileSync(new URL("../src/lib/sick-leave-ranking.ts", import.meta.url), "utf8");
-  const compiled = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  });
-  const loadedModule = { exports: {} };
-  vm.runInNewContext(compiled.outputText, {
-    module: loadedModule, exports: loadedModule.exports,
-    require: (name) => {
-      if (name === "server-only") return {};
-      if (name === "@/lib/supabase") return { getSupabaseAdmin: () => db };
-      throw new Error(name);
-    },
-  });
-  return { ...loadedModule.exports, requests };
+  return { ...loadLeaveModule("sick-leave-ranking", db), requests };
 }
 
 const row = (employee_id, count_leave, attendance_date = "2026-01-01", leave_type_name = "ลาป่วย") =>
   ({ employee_id, count_leave, attendance_date, leave_type_name });
+
+test("combines confirmed old and JV codes before ranking and resolves the current employee name", async () => {
+  const f = fixture([
+    row("68633", 27), row("OLS768633", 2.5), row("OTHER68633", 1),
+  ], false, [{ id: "OLS768633", first_name: "Current", last_name: "Employee" }]);
+  const result = await f.getSickLeaveRankings(2026);
+  assert.equal(result.byDays.length, 2);
+  assert.equal(result.byDays[0].employeeId, "OLS768633");
+  assert.equal(result.byDays[0].days, 29.5);
+  assert.equal(result.byDays[0].count, 2);
+  assert.equal(result.byCount[0].employeeId, "OLS768633");
+  assert.equal(result.names.get("OLS768633"), "Current Employee");
+});
+
+test("looks up the current name when leave records only contain the old code", async () => {
+  const result = await fixture([row("68633", 27)], false, [
+    { id: "OLS768633", first_name: "Current", last_name: "Employee" },
+  ]).getSickLeaveRankings(2026);
+  assert.equal(result.byDays[0].employeeId, "OLS768633");
+  assert.equal(result.names.get("OLS768633"), "Current Employee");
+});
 
 test("filters sick leave to the selected calendar year and ranks days separately from frequency", async () => {
   const f = fixture([

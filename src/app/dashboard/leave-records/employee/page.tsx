@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { requirePageAccess } from "@/lib/page-access";
 import { getEmployee } from "@/lib/employees";
+import { getLeaveEmployeeCodes } from "@/lib/leave-employee-identity";
 import {
   getEmployeeLeaveRecords,
   normalizeLeaveType,
@@ -49,7 +50,9 @@ export default async function EmployeeLeaveHistory({ searchParams }: Props) {
   const employeeCode = (params.employee_code ?? "").trim();
   const [employee, allRecords] = employeeCode
     ? await Promise.all([
-        getEmployee(employeeCode),
+        Promise.all(getLeaveEmployeeCodes(employeeCode).map(getEmployee)).then(
+          (employees) => employees.find((employee) => employee !== null) ?? null,
+        ),
         getEmployeeLeaveRecords(employeeCode),
       ])
     : [null, []];

@@ -1,6 +1,10 @@
 import "server-only";
 
 import { getSupabaseAdmin } from "@/lib/supabase";
+import {
+  getLeaveEmployeeCodes,
+  getLeaveEmployeeId,
+} from "@/lib/leave-employee-identity";
 
 export type LeaveDashboardRecord = {
   employee_id: string;
@@ -54,12 +58,15 @@ async function fetchPages(
         .gte("attendance_date", filters.startDate)
         .lte("attendance_date", filters.endDate);
       if (filters.employeeId)
-        query = query.eq("employee_id", filters.employeeId);
+        query = query.in("employee_id", getLeaveEmployeeCodes(filters.employeeId));
     }
     const { data, error } = await query;
     if (error) throw error;
     const page = (data ?? []) as LeaveDashboardRecord[];
-    rows.push(...page);
+    rows.push(...page.map((row) => ({
+      ...row,
+      employee_id: getLeaveEmployeeId(row.employee_id),
+    })));
     if (page.length < pageSize) break;
   }
   return rows;
@@ -103,7 +110,7 @@ export async function getEmployeeLeaveRecords(employeeId: string) {
       .select(
         "employee_id,reference,attendance_date,start_date,end_date,start_time,end_time,count_leave,leave_type_code,leave_type_name,description",
       )
-      .eq("employee_id", employeeId)
+      .in("employee_id", getLeaveEmployeeCodes(employeeId))
       .order("attendance_date", { ascending: false })
       .range(from, from + pageSize - 1);
     if (error) throw error;

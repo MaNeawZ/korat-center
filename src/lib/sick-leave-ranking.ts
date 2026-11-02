@@ -1,6 +1,11 @@
 import "server-only";
 
 import { getSupabaseAdmin } from "@/lib/supabase";
+import {
+  getLeaveEmployeeCodes,
+  getLeaveEmployeeId,
+  getLeaveEmployeeNames,
+} from "@/lib/leave-employee-identity";
 
 export function resolveSickLeaveYear(value: string | string[] | undefined) {
   const currentYear = Number(new Intl.DateTimeFormat("en-US", {
@@ -35,13 +40,14 @@ export async function getSickLeaveRankings(year: number) {
     if (error) throw error;
     const rows = data ?? [];
     for (const row of rows) {
-      const total = totals.get(row.employee_id) ?? {
-        employeeId: row.employee_id, days: 0, count: 0,
+      const employeeId = getLeaveEmployeeId(row.employee_id);
+      const total = totals.get(employeeId) ?? {
+        employeeId, days: 0, count: 0,
       };
       // Store hundredths while accumulating fractional leave days.
       total.days += Math.round(Number(row.count_leave) * 100);
       total.count += 1;
-      totals.set(row.employee_id, total);
+      totals.set(employeeId, total);
     }
     if (rows.length < pageSize) break;
   }
@@ -50,16 +56,15 @@ export async function getSickLeaveRankings(year: number) {
     a.employeeId.localeCompare(b.employeeId, "th", { numeric: true });
   const byDays = [...employees].sort((a, b) => b.days - a.days || b.count - a.count || byId(a, b)).slice(0, 10);
   const byCount = [...employees].sort((a, b) => b.count - a.count || b.days - a.days || byId(a, b)).slice(0, 10);
-  const ids = [...new Set([...byDays, ...byCount].map((row) => row.employeeId))];
-  const names = new Map<string, string>();
+  const ids = [...new Set([...byDays, ...byCount].flatMap((row) => getLeaveEmployeeCodes(row.employeeId)))];
+  let names = new Map<string, string>();
   if (ids.length) {
     const { data, error } = await getSupabaseAdmin()
       .from("app_employees")
       .select("id,first_name,last_name")
       .in("id", ids);
     if (error) throw error;
-    for (const employee of data ?? [])
-      names.set(employee.id, `${employee.first_name} ${employee.last_name}`);
+    names = getLeaveEmployeeNames(data ?? []);
   }
   return { byDays, byCount, names };
 }

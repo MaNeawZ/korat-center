@@ -7,6 +7,10 @@ import {
   normalizeLeaveType,
 } from "@/lib/leave-dashboard";
 import { getEmployees } from "@/lib/employees";
+import {
+  getLeaveEmployeeId,
+  getLeaveEmployeeNames,
+} from "@/lib/leave-employee-identity";
 
 type Props = {
   searchParams: Promise<{
@@ -67,12 +71,7 @@ export default async function LeaveDashboard({ searchParams }: Props) {
     getLeaveDashboardOptions(),
     getEmployees(),
   ]);
-  const employeeNames = new Map(
-    employees.map((employee) => [
-      employee.id,
-      `${employee.first_name} ${employee.last_name}`,
-    ]),
-  );
+  const employeeNames = getLeaveEmployeeNames(employees);
   const employeeOptions = options.employees.map((id) => ({
     value: id,
     label: `${id} — ${employeeNames.get(id) ?? "ไม่พบชื่อพนักงาน"}`,
@@ -144,7 +143,7 @@ export default async function LeaveDashboard({ searchParams }: Props) {
         mode={mode}
         month={month}
         date={date}
-        employeeId={params.employee ?? ""}
+        employeeId={params.employee ? getLeaveEmployeeId(params.employee) : ""}
         leaveTypeCode={params.leave_type ?? ""}
         threshold={threshold}
         employees={employeeOptions}

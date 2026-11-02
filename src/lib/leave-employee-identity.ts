@@ -2,6 +2,7 @@
 // with similar code suffixes are never merged.
 const employeeCodeGroups: readonly (readonly string[])[] = [
   ["OLS768633", "68633"],
+  ["OLS768563", "68563"],
 ];
 
 export function getLeaveEmployeeCodes(employeeId: string): string[] {

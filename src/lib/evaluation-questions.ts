@@ -45,6 +45,50 @@ export const devEvaluationQuestions: Record<EvaluationRound, readonly Evaluation
         { text: "มีอะไรที่คิดว่าตัวเองต้องปรับปรุงทันทีไหม" },
       ],
     },
+    {
+      title: "Local Storage & Cookie",
+      description: "วัดความเข้าใจการจัดเก็บข้อมูลฝั่ง Client",
+      questions: [
+        { text: "Local Storage คืออะไร ใช้เก็บข้อมูลอะไรได้บ้าง?", guidance: "เป็นพื้นที่เก็บข้อมูลฝั่ง Browser แบบ Key-Value ข้อมูลไม่หายเมื่อ Refresh หรือปิด Browser ตามปกติ แต่ JavaScript บนหน้าเว็บสามารถเข้าถึงได้" },
+        { text: "Local Storage กับ Session Storage ต่างกันอย่างไร?", guidance: "Local Storage เก็บข้อมูลข้ามการปิดและเปิด Browser ได้ ส่วน Session Storage จะผูกกับ Page Session ของแท็บนั้น และโดยทั่วไปจะถูกลบเมื่อปิดแท็บ" },
+        { text: "Cookie คืออะไร และต่างจาก Local Storage อย่างไร?", guidance: "Cookie เป็นข้อมูลขนาดเล็กที่ Browser สามารถแนบไปกับ HTTP Request อัตโนมัติตามเงื่อนไข Domain, Path และ SameSite ส่วน Local Storage ไม่ถูกส่งไปกับ Request อัตโนมัติ" },
+        { text: "ถ้าเราเก็บ JWT ไว้ใน Local Storage มีความเสี่ยงอะไร?", guidance: "หากเว็บไซต์มีช่องโหว่ XSS ผู้โจมตีอาจใช้ JavaScript อ่านและขโมย Token ได้ จึงต้องระมัดระวังเรื่องการจัดเก็บ Token" },
+        { text: "HttpOnly Cookie คืออะไร และมีข้อดีอย่างไร?", guidance: "เป็น Cookie ที่ JavaScript ฝั่ง Browser ไม่สามารถอ่านผ่าน document.cookie ได้ ช่วยลดความเสี่ยงการขโมย Cookie ผ่าน XSS แต่ยังต้องป้องกัน CSRF และ XSS ในรูปแบบอื่นด้วย" },
+      ],
+    },
+    {
+      title: "JWT & Authentication",
+      description: "วัดความเข้าใจ Login, Token และการจัดการสิทธิ์",
+      questions: [
+        { text: "JWT คืออะไร และทำไมระบบ Login ถึงนิยมใช้?", guidance: "JSON Web Token เป็นรูปแบบ Token ที่มี Claims และสามารถตรวจสอบความถูกต้องด้วย Signature ได้ มักใช้ส่งข้อมูลยืนยันตัวตนระหว่าง Client และ Server" },
+        { text: "JWT มีทั้งหมดกี่ส่วน และมีอะไรบ้าง?", guidance: "JWT แบบ Signed ทั่วไปมี 3 ส่วน คือ Header, Payload และ Signature" },
+        { text: "หลังจาก Login สำเร็จ Frontend จะนำ JWT ไปเรียก API อย่างไร?", guidance: "โดยทั่วไปแนบ Token ใน Authorization Header รูปแบบ Bearer <token> หรือใช้ Cookie ตามการออกแบบระบบ" },
+        { text: "Access Token กับ Refresh Token ต่างกันอย่างไร?", guidance: "Access Token ใช้เข้าถึง API โดยทั่วไปมีอายุสั้น ส่วน Refresh Token ใช้ขอ Access Token ใหม่ โดยควรเก็บและควบคุมอย่างปลอดภัย" },
+        { text: "ถ้า JWT หมดอายุ ขณะ User กำลังใช้งานระบบ จะเกิดอะไรขึ้น?", guidance: "Backend จะปฏิเสธ Token ที่หมดอายุ เช่น ตอบ 401 และ Frontend อาจใช้ Refresh Token ขอ Token ใหม่ หรือให้ Login อีกครั้ง" },
+        { text: "Authentication กับ Authorization ต่างกันอย่างไร?", guidance: "Authentication คือการตรวจสอบว่าผู้ใช้เป็นใคร ส่วน Authorization คือการตรวจสอบว่าผู้ใช้นั้นมีสิทธิ์ทำอะไร เช่น User ธรรมดาไม่สามารถเข้าถึง API ของ Admin" },
+      ],
+    },
+    {
+      title: "Node.js & Express.js",
+      description: "วัดความเข้าใจการพัฒนา Backend API",
+      questions: [
+        { text: "Node.js คืออะไร และแตกต่างจาก JavaScript ที่รันใน Browser อย่างไร?", guidance: "Node.js เป็น JavaScript Runtime ที่ทำงานนอก Browser เช่น ฝั่ง Server สามารถเข้าถึงไฟล์และระบบเครือข่ายผ่าน API ของ Node.js ได้ ส่วน Browser มี Web APIs เช่น DOM และ Local Storage" },
+        { text: "Middleware ใน Express.js คืออะไร ใช้ทำอะไรได้บ้าง?", guidance: "เป็น Function ที่ทำงานระหว่าง Request และ Response เช่น ตรวจสอบ JWT, Logging, ตรวจสอบข้อมูล หรือจัดการ Error โดยสามารถเรียก next() เพื่อส่งต่อการทำงาน" },
+        { text: "GET, POST, PUT, PATCH และ DELETE แตกต่างกันอย่างไร?", guidance: "GET ใช้ดึงข้อมูล, POST ใช้ส่งข้อมูลหรือสร้าง Resource, PUT ใช้แทนที่ Resource, PATCH ใช้แก้ไขบางส่วน และ DELETE ใช้ลบ Resource" },
+        { text: "async/await ใน Node.js ใช้ทำอะไร และต้องจัดการ Error อย่างไร?", guidance: "ใช้จัดการการทำงานแบบ Asynchronous ให้เขียนและอ่านง่ายขึ้น โดยจับ Error ผ่าน try/catch หรือส่ง Error ให้ Error Middleware ของ Framework" },
+        { text: "Environment Variable เช่น JWT_SECRET หรือ DATABASE_URL มีไว้ทำอะไร?", guidance: "ใช้จัดเก็บ Configuration ที่ต่างกันตาม Environment และข้อมูลลับ โดยไม่ Hardcode ลง Source Code ต้องไม่ Commit Secret ขึ้น Git หรือเปิดเผยให้ Frontend" },
+      ],
+    },
+    {
+      title: "สถานการณ์จริง (Scenario)",
+      description: "วัดการคิดวิเคราะห์และแก้ปัญหา",
+      questions: [
+        { text: "User Login สำเร็จแล้ว แต่เรียก API /profile ได้ 401 Unauthorized จะตรวจสอบอะไรบ้าง?", guidance: "ตรวจสอบว่ามี Token หรือไม่, Header ถูกต้องหรือไม่, Token หมดอายุหรือยัง, Signature ถูกต้องหรือไม่ และ Backend ตั้งค่า Authentication Middleware ถูกต้องหรือไม่" },
+        { text: "ถ้า User แก้ข้อมูล Role ใน Local Storage จาก user เป็น admin จะป้องกันอย่างไร?", guidance: "ห้ามเชื่อ Role จาก Local Storage โดยตรง Backend ต้องตรวจสอบสิทธิ์จากข้อมูลที่เชื่อถือได้ เช่น Database หรือ Claims ใน JWT ที่ผ่านการตรวจสอบ Signature และความถูกต้องแล้ว" },
+        { text: "ถ้า User กด Logout แล้ว JWT เดิมยังไม่หมดอายุ ยังสามารถใช้เรียก API ได้ไหม?", guidance: "ถ้าเป็น Stateless JWT ที่ยังไม่หมดอายุและไม่มีระบบ Revocation ก็อาจยังใช้ได้ การ Logout ฝั่ง Client อย่างเดียวไม่ทำให้ JWT ถูกยกเลิกทันที" },
+        { text: "ถ้ามี API /admin/users แต่ User ธรรมดานำ JWT ของตัวเองมาเรียก API นี้ Backend ควรทำอย่างไร?", guidance: "Backend ต้องตรวจสอบ Authentication ก่อน จากนั้นตรวจสอบ Role/Permission หาก Token ถูกต้องแต่ไม่มีสิทธิ์ ควรตอบ 403 Forbidden" },
+      ],
+    },
   ],
   15: [
     {

@@ -8,7 +8,7 @@ import { PGlite } from "@electric-sql/pglite";
 
 const require = createRequire(import.meta.url);
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-const migration = read("supabase/migrations/027_evaluation_questions.sql");
+const migration = read("supabase/migrations/027_evaluation_questions.sql") + "\n" + read("supabase/migrations/032_dev_seven_day_questions.sql");
 const db = new PGlite();
 let actor, pageAllowed, calls, dbFailure;
 
@@ -103,7 +103,7 @@ test("migration seeds all original questions and restricts database access", asy
   const expected = defaults.getDefaultEvaluationQuestions();
   const bank = await getEvaluationQuestionBank();
   assert.equal(bank.available, true);
-  assert.equal(bank.questions.length, 107);
+  assert.equal(bank.questions.length, 127);
   for (const seed of expected) {
     const row = bank.questions.find((item) => item.id === seed.id);
     assert.ok(row);
@@ -114,6 +114,25 @@ test("migration seeds all original questions and restricts database access", asy
     has_table_privilege('authenticated','app_evaluation_questions','UPDATE') AS client_write,
     has_table_privilege('service_role','app_evaluation_questions','UPDATE') AS server_write`);
   assert.deepEqual(rows[0], { anon_read: false, client_write: false, server_write: true });
+});
+
+test("seven-day additions have 5/6/5/4 questions, support management and preserve changes on rerun", async () => {
+  const bank = await getEvaluationQuestionBank();
+  const groups = shared["@/lib/evaluation-question-bank"].evaluationQuestionGroups;
+  for (const [groupId, count] of [["dev-7-3", 5], ["dev-7-4", 6], ["dev-7-5", 5], ["dev-7-6", 4]]) {
+    const rows = bank.questions.filter((q) => q.group_id === groupId);
+    assert.equal(rows.length, count);
+    assert.ok(rows.every((q) => q.guidance.length > 0));
+    assert.equal(groups.find((g) => g.id === groupId).round, 7);
+    assert.equal((await actions.createEvaluationQuestion(input({ groupId }))).success, true);
+  }
+  const first = await question("dev-7-3-1");
+  const second = await question("dev-7-3-2");
+  assert.equal((await actions.updateEvaluationQuestion(input({ groupId: first.group_id, id: first.id, revision: first.revision, text: "Edited storage question" }))).success, true);
+  assert.equal((await actions.deleteEvaluationQuestion({ id: second.id, revision: second.revision })).success, true);
+  await db.exec(migration);
+  assert.equal((await question(first.id)).text, "Edited storage question");
+  assert.equal((await question(second.id)).is_active, false);
 });
 
 test("create persists normalized text and guidance at the end of its group and prevents duplicate active questions", async () => {
@@ -175,7 +194,7 @@ test("empty banks stay empty, missing migrations keep default questions read-onl
   dbFailure = "PGRST205";
   const fallback = await getEvaluationQuestionBank();
   assert.equal(fallback.available, false);
-  assert.equal(fallback.questions.length, 107);
+  assert.equal(fallback.questions.length, 127);
   assert.ok(fallback.message);
   assert.equal((await actions.createEvaluationQuestion(input())).success, false);
   dbFailure = "throw";

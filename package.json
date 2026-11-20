@@ -10,6 +10,7 @@
     "test:password-reset": "node --test tests/password-reset.test.mjs"
   },
   "dependencies": {
+    "@designcodeio/threeui": "1.2.0",
     "@supabase/ssr": "^0.12.4",
     "@supabase/supabase-js": "^2.112.0",
     "bcryptjs": "^3.0.3",

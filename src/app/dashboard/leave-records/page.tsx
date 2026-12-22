@@ -140,6 +140,7 @@ export default async function LeaveDashboard({ searchParams }: Props) {
         </div>
       </header>
       <LeaveDashboardFilters
+          key={mode}
         mode={mode}
         month={month}
         date={date}

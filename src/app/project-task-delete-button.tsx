@@ -1,4 +1,5 @@
 "use client";
+import { PendingButton } from "@/app/pending-button";
 
 import { useRef } from "react";
 import Swal from "sweetalert2";
@@ -33,9 +34,9 @@ export function ProjectTaskDeleteButton({
         }
       }}
     >
-      <button className="table-delete-link" type="submit">
+      <PendingButton className="table-delete-link" pendingLabel="กำลังลบ…">
         ลบ
-      </button>
+      </PendingButton>
     </form>
   );
 }

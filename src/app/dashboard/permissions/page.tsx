@@ -1,3 +1,4 @@
+import { PendingButton } from "@/app/pending-button";
 import { redirect } from "next/navigation";
 import { Notification } from "@/app/notification";
 import { savePagePermissions } from "@/app/permission-actions";
@@ -5,7 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { isWorkspaceUser } from "@/lib/access";
 import { pageCatalog } from "@/lib/page-catalog";
 import { getSupabaseAdmin } from "@/lib/supabase";
-import { getUsers, roles } from "@/lib/users";
+import { getUserOptions, roles } from "@/lib/users";
 
 type Props = { searchParams: Promise<{ success?: string; error?: string }> };
 export const dynamic = "force-dynamic";
@@ -16,7 +17,7 @@ export default async function Permissions({ searchParams }: Props) {
     redirect("/dashboard?error=เฉพาะเจ้าของระบบเท่านั้นที่กำหนดสิทธิ์ได้");
   const db = getSupabaseAdmin();
   const [users, messages, roleResult, userResult] = await Promise.all([
-    getUsers(),
+    getUserOptions(),
     searchParams,
     db.from("app_role_page_permissions").select("role,page_key,can_view"),
     db.from("app_user_page_permissions").select("user_id,page_key,can_view"),
@@ -141,9 +142,9 @@ export default async function Permissions({ searchParams }: Props) {
         </section>
         <div className="permission-save-bar">
           <span>MaNeawZ เป็นเจ้าของระบบและเห็นทุกหน้าเสมอ</span>
-          <button className="button primary" type="submit">
+          <PendingButton className="button primary">
             บันทึกสิทธิ์
-          </button>
+          </PendingButton>
         </div>
       </form>
     </main>

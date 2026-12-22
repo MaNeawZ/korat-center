@@ -1,3 +1,4 @@
+import { PendingButton } from "@/app/pending-button";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Notification } from "@/app/notification";
@@ -166,9 +167,9 @@ export default async function EditResignation({ params, searchParams }: Props) {
             >
               ยกเลิก
             </Link>
-            <button className="button primary" type="submit">
+            <PendingButton className="button primary">
               บันทึกการแก้ไข
-            </button>
+            </PendingButton>
           </div>
         </form>
       </section>

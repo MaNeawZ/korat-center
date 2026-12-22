@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
+import { z } from "zod";
 
 export function loadLeaveModule(name, db) {
   const source = readFileSync(new URL(`../../src/lib/${name}.ts`, import.meta.url), "utf8");
@@ -12,6 +13,7 @@ export function loadLeaveModule(name, db) {
     module: loadedModule, exports: loadedModule.exports,
     require: (dependency) => {
       if (dependency === "server-only") return {};
+      if (dependency === "zod") return { z };
       if (dependency === "@/lib/supabase") return { getSupabaseAdmin: () => db };
       if (dependency === "@/lib/leave-employee-identity")
         return loadLeaveModule("leave-employee-identity", db);

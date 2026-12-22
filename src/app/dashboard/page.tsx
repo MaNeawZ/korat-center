@@ -1,3 +1,4 @@
+import { PendingButton } from "@/app/pending-button";
 import Link from "next/link";
 import { DiscordUserIdField } from "@/app/discord-user-id-field";
 import { createUser, deleteUser } from "@/app/actions";
@@ -86,9 +87,9 @@ export default async function Dashboard({ searchParams }: Props) {
             </label>
             <DiscordUserIdField />
             <ImagePicker />
-            <button className="button primary" type="submit">
+            <PendingButton className="button primary" pendingLabel="กำลังเพิ่มผู้ใช้…">
               + เพิ่มผู้ใช้
-            </button>
+            </PendingButton>
           </form>
         </section>
       )}

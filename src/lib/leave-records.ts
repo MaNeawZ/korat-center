@@ -37,8 +37,7 @@ const rowSchema = z.object({
   updated_at: z.string().trim().max(50),
 });
 
-function parseCsv(text: string) {
-  const rows: string[][] = [];
+function* parseCsv(text: string): Generator<string[], void> {
   let row: string[] = [];
   let field = "";
   let quoted = false;
@@ -57,7 +56,7 @@ function parseCsv(text: string) {
       field = "";
     } else if (character === "\n") {
       row.push(field.replace(/\r$/, ""));
-      rows.push(row);
+      yield row;
       row = [];
       field = "";
     } else field += character;
@@ -65,19 +64,19 @@ function parseCsv(text: string) {
 
   if (field || row.length) {
     row.push(field.replace(/\r$/, ""));
-    rows.push(row);
+    yield row;
   }
-  return rows;
 }
 
 export function prepareLeaveRecords(csv: string, importedBy: number) {
   const rows = parseCsv(csv.replace(/^\uFEFF/, ""));
-  const headers = rows.shift()?.map((value) => value.trim()) ?? [];
+  const headers = rows.next().value?.map((value) => value.trim()) ?? [];
   const missingHeaders = leaveRecordHeaders.filter(
     (header) => !headers.includes(header),
   );
   if (missingHeaders.length)
     throw new Error(`CSV ไม่มีคอลัมน์: ${missingHeaders.join(", ")}`);
+  const columns = leaveRecordHeaders.map((name) => ({ name, index: headers.lastIndexOf(name) }));
 
   const unique = new Map<string, Record<string, unknown>>();
   let invalid = 0;
@@ -85,9 +84,8 @@ export function prepareLeaveRecords(csv: string, importedBy: number) {
 
   for (const values of rows) {
     if (!values.some((value) => value.trim())) continue;
-    const raw = Object.fromEntries(
-      headers.map((header, index) => [header, values[index] ?? ""]),
-    );
+    const raw: Record<string, string> = {};
+    for (const { name, index } of columns) raw[name] = values[index] ?? "";
     const parsed = rowSchema.safeParse(raw);
     if (!parsed.success) {
       invalid += 1;
@@ -120,15 +118,26 @@ export function prepareLeaveRecords(csv: string, importedBy: number) {
 }
 
 export async function importLeaveRecords(records: Record<string, unknown>[]) {
+  const batchSize = 500;
+  const db = getSupabaseAdmin();
   let inserted = 0;
-  for (let index = 0; index < records.length; index += 500) {
-    const batch = records.slice(index, index + 500);
-    const { data, error } = await getSupabaseAdmin()
-      .from("app_leave_records")
-      .upsert(batch, { onConflict: "reference", ignoreDuplicates: true })
-      .select("id");
-    if (error) throw error;
-    inserted += data?.length ?? 0;
+  // Bound concurrent uploads and finish all in-flight writes before reporting a failure.
+  for (let start = 0; start < records.length; start += batchSize * 3) {
+    const requests = [];
+    for (let offset = start; offset < Math.min(start + batchSize * 3, records.length); offset += batchSize) {
+      requests.push(db.from("app_leave_records")
+        .upsert(records.slice(offset, offset + batchSize), {
+          onConflict: "reference", ignoreDuplicates: true, count: "exact",
+        }));
+    }
+    const results = await Promise.allSettled(requests);
+    for (const result of results) {
+      if (result.status === "rejected") throw result.reason;
+      const { count, error } = result.value;
+      if (error) throw error;
+      if (count === null) throw new Error("IMPORT_COUNT_UNAVAILABLE");
+      inserted += count;
+    }
   }
   return inserted;
 }

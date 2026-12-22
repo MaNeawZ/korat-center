@@ -1,4 +1,5 @@
 "use client";
+import { FilterForm, PendingButton } from "@/app/pending-button";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -27,7 +28,7 @@ export function LeaveDashboardFilters({
   const [periodMode, setPeriodMode] = useState(mode);
 
   return (
-    <form method="get" className="leave-filter-form panel">
+    <FilterForm className="leave-filter-form panel">
       <label>
         กรองตาม
         <select
@@ -88,10 +89,10 @@ export function LeaveDashboardFilters({
         <Link className="button secondary" href="/dashboard/leave-records">
           ล้างตัวกรอง
         </Link>
-        <button className="button primary" type="submit">
+        <PendingButton className="button primary" pendingLabel="กำลังโหลด…">
           แสดงผล
-        </button>
+        </PendingButton>
       </div>
-    </form>
+    </FilterForm>
   );
 }

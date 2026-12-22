@@ -1,3 +1,4 @@
+import { FilterForm, PendingButton } from "@/app/pending-button";
 import Link from "next/link";
 import { Notification } from "@/app/notification";
 import { ProjectTaskDataTable } from "@/app/project-task-data-table";
@@ -85,7 +86,7 @@ export default async function ProjectTasks({ searchParams }: Props) {
                 <p className="eyebrow">TASK LIST</p>
                 <h2>{selectedProject!.name}</h2>
               </div>
-              <form method="get">
+              <FilterForm>
                 <select name="project" defaultValue={selectedProject!.id}>
                   {projects.map((project) => (
                     <option key={project.id} value={project.id}>
@@ -93,12 +94,13 @@ export default async function ProjectTasks({ searchParams }: Props) {
                     </option>
                   ))}
                 </select>
-                <button className="button secondary" type="submit">
+                <PendingButton className="button secondary" pendingLabel="กำลังโหลด…">
                   เลือกโปรเจกต์
-                </button>
-              </form>
+                </PendingButton>
+              </FilterForm>
             </div>
             <ProjectTaskDataTable
+              key={selectedProject!.id}
               tasks={tasks}
               currentUserId={actor.id}
               canEditAll={isWorkspaceUser(actor.username)}

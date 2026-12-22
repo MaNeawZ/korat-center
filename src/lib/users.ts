@@ -29,6 +29,15 @@ export type AuthUser = Pick<
 const publicColumns =
   "id,name,username,email,role,image_b64,discord_user_id,session_version,created_at,updated_at";
 
+export async function getUserOptions() {
+  const { data, error } = await getSupabaseAdmin()
+    .from("app_users")
+    .select("id,name,username,role")
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return data as Pick<AppUser, "id" | "name" | "username" | "role">[];
+}
+
 export async function getUsers(): Promise<AppUser[]> {
   const { data, error } = await getSupabaseAdmin()
     .from("app_users")

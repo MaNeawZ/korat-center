@@ -1,3 +1,4 @@
+import { FilterForm, PendingButton } from "@/app/pending-button";
 import { requireUser } from "@/lib/auth";
 import { requirePageAccess } from "@/lib/page-access";
 import { getSickLeaveRankings, resolveSickLeaveYear } from "@/lib/sick-leave-ranking";
@@ -25,13 +26,13 @@ export default async function TopSickLeavePage({ searchParams }: {
           <p className="subtitle">อันดับการลาป่วยประจำปี พ.ศ. {year + 543} (ค.ศ. {year})</p>
         </div>
       </header>
-      <form method="get" className="panel sick-leave-year-filter">
+      <FilterForm className="panel sick-leave-year-filter">
         <label>
           ปีที่ต้องการดู (ค.ศ.)
           <input key={year} name="year" type="number" min="1900" max="9998" step="1" defaultValue={year} required />
         </label>
-        <button className="button primary" type="submit">แสดงผล</button>
-      </form>
+        <PendingButton className="button primary" pendingLabel="กำลังโหลด…">แสดงผล</PendingButton>
+      </FilterForm>
       <p className="subtitle">ข้อมูลวันที่ลา 1 มกราคม – 31 ธันวาคม {year + 543} · นับ 1 รายการลาเป็น 1 ครั้ง</p>
       <section className="leave-dashboard-grid">
         {cards.map((card) => (

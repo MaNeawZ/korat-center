@@ -1,10 +1,16 @@
 "use client";
+import { PendingButton } from "@/app/pending-button";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { isWorkspaceUser } from "@/lib/access";
 import { pageCatalog } from "@/lib/page-catalog";
+
+function MenuIcon({ icon }: { icon: string }) {
+  const { pending } = useLinkStatus();
+  return <i>{pending ? <span role="status" aria-label="กำลังเปิดหน้า" className="busy-spinner" /> : icon}</i>;
+}
 
 const items = [
   {
@@ -105,7 +111,7 @@ export function Nav({
                   className={active ? "active" : ""}
                   onClick={close}
                 >
-                  <i>{item.icon}</i>
+                  <MenuIcon icon={item.icon} />
                   <span>{item.label}</span>
                 </Link>
               );
@@ -127,7 +133,7 @@ export function Nav({
           </div>
         </div>
         <form action={logout} className="logout-form">
-          <button type="submit">ออกจากระบบ</button>
+          <PendingButton pendingLabel="กำลังออกจากระบบ…">ออกจากระบบ</PendingButton>
         </form>
       </aside>
     </>

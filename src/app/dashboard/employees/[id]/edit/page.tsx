@@ -1,3 +1,4 @@
+import { PendingButton } from "@/app/pending-button";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { updateEmployee } from "@/app/employee-actions";
@@ -109,9 +110,9 @@ export default async function EditEmployee({ params, searchParams }: Props) {
             <Link className="button secondary" href="/dashboard/employees">
               ยกเลิก
             </Link>
-            <button className="button primary" type="submit">
+            <PendingButton className="button primary">
               บันทึกการเปลี่ยนแปลง
-            </button>
+            </PendingButton>
           </div>
         </form>
       </section>

@@ -1,3 +1,4 @@
+import { FilterForm, PendingButton } from "@/app/pending-button";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { requirePageAccess } from "@/lib/page-access";
@@ -142,7 +143,7 @@ export default async function EmployeeLeaveHistory({ searchParams }: Props) {
           </p>
         </div>
       </header>
-      <form method="get" className="employee-leave-search panel">
+      <FilterForm className="employee-leave-search panel">
         <label>
           รหัสพนักงาน
           <input
@@ -167,16 +168,16 @@ export default async function EmployeeLeaveHistory({ searchParams }: Props) {
             ))}
           </select>
         </label>
-        <button className="button primary" type="submit">
+        <PendingButton className="button primary" pendingLabel="กำลังโหลด…">
           ค้นหา
-        </button>
+        </PendingButton>
         <Link
           className="button secondary"
           href="/dashboard/leave-records/employee"
         >
           ล้างค่า
         </Link>
-      </form>
+      </FilterForm>
 
       {!employeeCode ? (
         <section className="panel empty-state employee-leave-empty">

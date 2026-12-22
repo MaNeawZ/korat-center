@@ -1,3 +1,4 @@
+import { PendingButton } from "@/app/pending-button";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Notification } from "@/app/notification";
@@ -62,7 +63,7 @@ export default async function DiscordSettings({ searchParams }: Props) {
                     <input type="password" autoComplete="off" name="webhook" required maxLength={350}
                       placeholder="https://discord.com/api/webhooks/…" />
                   </label>
-                  <button type="submit" className="button primary">ตรวจสอบและบันทึก</button>
+                  <PendingButton className="button primary" pendingLabel="กำลังตรวจสอบ…">ตรวจสอบและบันทึก</PendingButton>
                 </form>
                 {channel && (
                   <form action={action}>
@@ -72,7 +73,7 @@ export default async function DiscordSettings({ searchParams }: Props) {
                       {legacy ? "ยืนยันลบค่าที่บันทึกและกลับไปใช้ช่องเดิมจากเซิร์ฟเวอร์"
                         : "ยืนยันลบการเชื่อมต่อ จะเพิ่มงานไม่ได้จนกว่าจะตั้งช่องใหม่"}
                     </label>
-                    <button type="submit" className="button danger">ลบการเชื่อมต่อ</button>
+                    <PendingButton className="button danger" pendingLabel="กำลังลบ…">ลบการเชื่อมต่อ</PendingButton>
                   </form>
                 )}
               </details>

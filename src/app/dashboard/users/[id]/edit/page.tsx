@@ -1,3 +1,4 @@
+import { PendingButton } from "@/app/pending-button";
 import Link from "next/link";
 import { DiscordUserIdField } from "@/app/discord-user-id-field";
 import { notFound, redirect } from "next/navigation";
@@ -90,9 +91,9 @@ export default async function Edit({ params, searchParams }: Props) {
             <Link className="button secondary" href="/dashboard">
               ยกเลิก
             </Link>
-            <button className="button primary" type="submit">
+            <PendingButton className="button primary">
               บันทึก
-            </button>
+            </PendingButton>
           </div>
         </form>
       </section>

@@ -1,4 +1,5 @@
 "use client";
+import { PendingButton } from "@/app/pending-button";
 
 import { useRef, useState } from "react";
 import Swal from "sweetalert2";
@@ -223,9 +224,9 @@ export function ResignationForm() {
         วันทำงานสุดท้าย
         <input name="last_working_date" type="date" required />
       </label>
-      <button className="button primary" type="submit" disabled={searching}>
+      <PendingButton className="button primary" disabled={searching}>
         บันทึกข้อมูลลาออก
-      </button>
+      </PendingButton>
     </form>
   );
 }

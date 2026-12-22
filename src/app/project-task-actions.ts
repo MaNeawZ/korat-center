@@ -83,6 +83,7 @@ async function notifyDiscord(
   const files = getFiles(formData);
   const context = await getDiscordContext(data.projectId, data.assigneeIds);
   return sendProjectTaskToDiscord({
+    projectId: data.projectId,
     ...context,
     caseCode: data.caseCode,
     workType: data.workType,

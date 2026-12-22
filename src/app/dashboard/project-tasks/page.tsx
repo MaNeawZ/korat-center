@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Notification } from "@/app/notification";
 import { ProjectTaskDataTable } from "@/app/project-task-data-table";
 import { ProjectTaskForm } from "@/app/project-task-form";
@@ -49,6 +50,9 @@ export default async function ProjectTasks({ searchParams }: Props) {
           <p className="subtitle">
             ติดตามงาน เคส ผู้รับผิดชอบ สถานะ และเปิดรายละเอียดจาก Discord
           </p>
+          {isWorkspaceUser(actor.username) && (
+            <Link className="table-edit-link" href="/dashboard/discord">จัดการแจ้งเตือน Discord</Link>
+          )}
         </div>
         <div className="counter">
           <strong>{tasks.length}</strong>

@@ -1,0 +1,29 @@
+.guide, .list details {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 18px 22px;
+  overflow-wrap: anywhere;
+}
+.guide { background: var(--indigo-soft); line-height: 1.8; }
+.guide p { margin: 4px 0; font-size: 13px; }
+.guide a, .list b { color: var(--indigo); font-weight: 700; font-size: 13px; }
+.list { display: grid; gap: 12px; margin-top: 22px; }
+.list summary, .list form, .confirm {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.list summary { cursor: pointer; flex-wrap: wrap; }
+.list strong, .list label { flex: 1; min-width: 0; }
+.list summary span { padding: 6px 12px; border-radius: 20px; font-size: 12px; }
+.connected { background: var(--sage-soft); color: #275b43; }
+.empty { background: var(--amber-soft); color: #80531f; }
+.list form { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 16px; }
+.list form:first-of-type { align-items: end; }
+.confirm input { width: 18px; height: 18px; flex-shrink: 0; }
+@media (max-width: 680px) {
+  .list strong { flex-basis: 100%; }
+  .list form, .list form:first-of-type { flex-direction: column; align-items: stretch; }
+  .list b { margin-left: auto; }
+}

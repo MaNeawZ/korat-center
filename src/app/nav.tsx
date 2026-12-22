@@ -19,6 +19,13 @@ const items = [
     exact: page.key === "users" || page.key === "leave_dashboard",
   })),
   {
+    key: "discord",
+    href: "/dashboard/discord",
+    label: "แจ้งเตือน Discord",
+    icon: "DC",
+    exact: false,
+  },
+  {
     key: "permissions",
     href: "/dashboard/permissions",
     label: "กำหนดสิทธิ์",
@@ -82,7 +89,7 @@ export function Nav({
         <nav className="sidebar-nav">
           {items
             .filter((item) =>
-              item.key === "permissions" || item.key === "portfolio"
+              item.key === "permissions" || item.key === "portfolio" || item.key === "discord"
                 ? owner
                 : allowedPages.includes(item.key),
             )

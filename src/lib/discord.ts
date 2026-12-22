@@ -1,6 +1,8 @@
 import "server-only";
+import { getSupabaseAdmin } from "@/lib/supabase";
 
 type DiscordTaskPayload = {
+  projectId: number;
   projectName: string;
   caseCode: string;
   workType: string;
@@ -60,12 +62,25 @@ function displayText(value: string) {
   return value.trim().slice(0, 200).replace(/([\\`*_~|>\[\]])/g, "\\$1") || "ยังไม่ระบุ";
 }
 
-function getWebhookUrl(projectName: string) {
+export function legacyWebhook(projectName: string) {
   const key = projectName.trim().toLowerCase().replace(/\s+/g, " ").replace(/^project\s+/, "");
   const envName = Object.hasOwn(webhookEnvByProject, key)
     ? webhookEnvByProject[key]
     : undefined;
-  const value = envName ? process.env[envName]?.trim() : undefined;
+  return envName ? process.env[envName]?.trim() : undefined;
+}
+
+export function validWebhook(value: string) {
+  return /^https:\/\/discord\.com\/api\/webhooks\/\d{17,20}\/[A-Za-z0-9_-]{1,256}$/.test(value);
+}
+
+async function getWebhookUrl(projectId: number, projectName: string) {
+  const { data, error } = await getSupabaseAdmin()
+    .from("app_project_discord_webhooks").select("webhook_url").eq("project_id", projectId).maybeSingle();
+  if (error && !["PGRST205", "42P01"].includes(error.code))
+    throw new Error("DISCORD_SETTINGS_UNAVAILABLE");
+  if (data && !validWebhook(data.webhook_url)) throw new Error("DISCORD_WEBHOOK_INVALID");
+  const value = data?.webhook_url ?? legacyWebhook(projectName);
   if (!value) throw new Error("DISCORD_WEBHOOK_NOT_CONFIGURED");
 
   const url = new URL(value);
@@ -80,7 +95,7 @@ function getWebhookUrl(projectName: string) {
 }
 
 export async function sendProjectTaskToDiscord(payload: DiscordTaskPayload) {
-  const webhookUrl = getWebhookUrl(payload.projectName);
+  const webhookUrl = await getWebhookUrl(payload.projectId, payload.projectName);
   const status = statusStyles[payload.status] ?? statusStyles.todo;
   const statusChanged = Boolean(
     payload.previousStatus && payload.previousStatus !== payload.status,
@@ -139,6 +154,7 @@ export async function sendProjectTaskToDiscord(payload: DiscordTaskPayload) {
   payload.files.forEach((file, index) => body.append(`files[${index}]`, file));
 
   const response = await fetch(webhookUrl, {
+    redirect: "error",
     method: "POST",
     body,
     cache: "no-store",
@@ -153,7 +169,7 @@ export async function sendProjectTaskToDiscord(payload: DiscordTaskPayload) {
   if (!guildId) {
     const metadataUrl = new URL(webhookUrl);
     metadataUrl.search = "";
-    const metadataResponse = await fetch(metadataUrl, { cache: "no-store" });
+    const metadataResponse = await fetch(metadataUrl, { cache: "no-store", redirect: "error" });
     if (metadataResponse.ok) {
       const metadata = (await metadataResponse.json()) as { guild_id?: string };
       guildId = metadata.guild_id;
@@ -166,6 +182,7 @@ export async function sendProjectTaskToDiscord(payload: DiscordTaskPayload) {
   for (let offset = 50; offset < mentionIds.length; offset += 50) {
     const batch = mentionIds.slice(offset, offset + 50);
     const extra = await fetch(webhookUrl, {
+      redirect: "error",
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

@@ -22,6 +22,46 @@ function load(path, mocks = {}, globals = {}) {
   return loadedModule.exports;
 }
 
+test("Discord settings require owner, verified webhook and confirmation before removal", async () => {
+  let owner = false, valid = false;
+  const writes = [];
+  const { configureDiscord } = load("app/dashboard/discord/actions.ts", {
+    "@/lib/auth": { requireUser: async () => ({}) },
+    "@/lib/access": { isWorkspaceUser: () => owner },
+    "@/lib/discord": { validWebhook: () => true },
+    "@/lib/supabase": { getSupabaseAdmin: () => ({ from: () => ({
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: 1 } }) }) }),
+      upsert: async data => { writes.push(data); return {}; },
+      delete: () => ({ eq: async (_, id) => { writes.push(id); return {}; } }),
+    }) }) },
+    "next/cache": { revalidatePath() {} },
+    "next/navigation": {
+      notFound() { throw Error("denied"); },
+      redirect(url) { throw Error(url); },
+    },
+  }, {
+    AbortSignal,
+    fetch: async () => ({ ok: valid, json: async () => ({ type: 1, channel_id: "123456789012345678" }) }),
+  });
+  const form = new FormData();
+  form.set("mode", "save");
+  form.set("webhook", "example");
+  const run = () => configureDiscord(1, form);
+  await assert.rejects(run(), /denied/);
+  owner = true;
+  await assert.rejects(run(), /error=/);
+  assert.equal(writes.length, 0);
+  valid = true;
+  await assert.rejects(run(), /success=/);
+  assert.equal(writes[0].project_id, 1);
+  form.set("mode", "remove");
+  await assert.rejects(run(), /error=/);
+  assert.equal(writes.length, 1);
+  form.set("confirm", "on");
+  await assert.rejects(run(), /success=/);
+  assert.equal(writes[1], 1);
+});
+
 test("edit form restores all checked assignees using repeated form fields", () => {
   const { ProjectTaskForm } = load("app/project-task-form.tsx", {
     "@/app/project-task-file-picker": { ProjectTaskFilePicker: () => null },
@@ -60,14 +100,25 @@ test("table displays every assignee and lets the second assignee edit", () => {
 
 test("Discord includes all names, deduplicates valid mentions and handles no assignees", async () => {
   const messages = [];
-  const { sendProjectTaskToDiscord } = load("lib/discord.ts", {}, {
+  const urls = [];
+  let lookup = { data: null, error: { code: "PGRST205" } };
+  const { sendProjectTaskToDiscord, validWebhook } = load("lib/discord.ts", {
+    "@/lib/supabase": { getSupabaseAdmin: () => ({
+      from: () => ({ select: () => ({ eq: (column, id) => {
+        assert.equal(column, "project_id");
+        assert.equal(id, 42);
+        return { maybeSingle: async () => lookup };
+      } }) }),
+    }) },
+  }, {
     process: { env: { DISCORD_WEBHOOK_SOCIAL: "https://discord.com/api/webhooks/test/test" } },
     fetch: async (_url, options) => {
+      urls.push(String(_url));
       messages.push(JSON.parse(options.body instanceof FormData ? options.body.get("payload_json") : options.body));
       return { ok: true, json: async () => ({ id: "3", channel_id: "2", guild_id: "1" }) };
     },
   });
-  const payload = { projectName: "Social", caseCode: "CASE", workType: "defect", priority: "medium", status: "todo", note: "", startDate: "", dueDate: "", submittedBy: "Tester", files: [] };
+  const payload = { projectId: 42, projectName: "Social", caseCode: "CASE", workType: "defect", priority: "medium", status: "todo", note: "", startDate: "", dueDate: "", submittedBy: "Tester", files: [] };
   await sendProjectTaskToDiscord({ ...payload, assignees: [
     { name: "One", discordUserId: "12345678901234567" },
     { name: "Two", discordUserId: "22345678901234567" },
@@ -85,4 +136,15 @@ test("Discord includes all names, deduplicates valid mentions and handles no ass
   assert.equal(messages.length, 3);
   assert.equal(new Set(messages.flatMap((message) => message.allowed_mentions.users)).size, 120);
   for (const message of messages) assert.ok(message.content.length <= 2000);
+  assert.equal(urls[0], "https://discord.com/api/webhooks/test/test?wait=true");
+  const url = "https://discord.com/api/webhooks/123456789012345678/test_token";
+  for (const bad of [url.replace("discord.com", "discord.com.example.org"), url + "/messages", url.replace("https:", "http:")])
+    assert.equal(validWebhook(bad), false);
+  lookup = { data: { webhook_url: url } };
+  for (const projectName of ["Social", "New project"]) {
+    await sendProjectTaskToDiscord({ ...payload, projectName, assignees: [] });
+    assert.equal(urls.at(-1), url + "?wait=true");
+  }
+  lookup = { error: { code: "500" } };
+  await assert.rejects(sendProjectTaskToDiscord({ ...payload, assignees: [] }), /SETTINGS_UNAVAILABLE/);
 });

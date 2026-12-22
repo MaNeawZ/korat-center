@@ -1,4 +1,4 @@
-import { FilterForm, PendingButton } from "@/app/pending-button";
+import { ProjectSelector } from "./project-selector";
 import Link from "next/link";
 import { Suspense, type ComponentProps } from "react";
 import { Notification } from "@/app/notification";
@@ -84,18 +84,13 @@ export default async function ProjectTasks({ searchParams }: Props) {
                 <p className="eyebrow">TASK LIST</p>
                 <h2>{selectedProject!.name}</h2>
               </div>
-              <FilterForm>
-                <select name="project" defaultValue={selectedProject!.id}>
-                  {projects.map((project) => (
-                    <option key={project.id} value={project.id}>
-                      {project.name}
-                    </option>
-                  ))}
-                </select>
-                <PendingButton className="button secondary" pendingLabel="กำลังโหลด…">
-                  เลือกโปรเจกต์
-                </PendingButton>
-              </FilterForm>
+              <ProjectSelector projectId={selectedProject!.id}>
+                {projects.map((project) => (
+                  <option key={project.id} value={project.id}>
+                    {project.name}
+                  </option>
+                ))}
+              </ProjectSelector>
             </div>
             <Suspense key={selectedProject!.id} fallback={<div className="panel route-placeholder" role="status">กำลังโหลดงาน…</div>}>
               <TaskTable

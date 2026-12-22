@@ -1,4 +1,5 @@
 "use client";
+import { PendingButton } from "@/app/pending-button";
 
 import Link from "next/link";
 import { useRef, useState } from "react";
@@ -224,9 +225,9 @@ export function EvaluationForm({ action, today, editing, questionBank, canManage
           />
           {questionError && <span id="evaluation-question-error" className={styles.error} role="alert">{questionError}</span>}
         </label>
-        <button className="button primary" type="submit">
+        <PendingButton className="button primary">
           {editing ? "บันทึกการแก้ไข" : "บันทึกผลประเมิน"}
-        </button>
+        </PendingButton>
         {editing && (
           <Link className="button" href="/dashboard/evaluations#evaluation-history">
             ยกเลิก

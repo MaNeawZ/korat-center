@@ -34,7 +34,7 @@ export async function login(formData: FormData) {
     password = String(formData.get("password") ?? "");
   const { data, error } = await getSupabaseAdmin()
     .from("app_users")
-    .select("id,name,username,email,password_hash,role,image_b64,session_version")
+    .select("id,name,username,email,password_hash,role,session_version")
     .eq("username", username)
     .maybeSingle();
   if (error || !data || !(await compare(password, data.password_hash)))
@@ -45,7 +45,6 @@ export async function login(formData: FormData) {
     username: data.username,
     email: data.email,
     role: data.role,
-    image_b64: data.image_b64,
     session_version: data.session_version,
   };
   await createSession(user);
@@ -83,7 +82,7 @@ export async function updateOwnProfile(formData: FormData) {
       updated_at: new Date().toISOString(),
     })
     .eq("id", actor.id)
-    .select("id,name,username,email,role,image_b64,session_version")
+    .select("id,name,username,email,role,session_version")
     .maybeSingle();
   if (error || !data)
     redirect(url("/dashboard/settings", "error", error?.code === "23505"
@@ -209,7 +208,6 @@ export async function updateUser(id: number, formData: FormData) {
       username: parsed.data.username,
       email: parsed.data.email,
       role: parsed.data.role,
-      image_b64: parsed.data.image || null,
     });
   revalidatePath("/dashboard");
   redirect(url("/dashboard", "success", "บันทึกข้อมูลเรียบร้อยแล้ว"));

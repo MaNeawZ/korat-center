@@ -1,8 +1,9 @@
+import { PendingButton } from "@/app/pending-button";
 import Link from "next/link";
 import { createProject } from "@/app/work-actions";
 import { Notification } from "@/app/notification";
 import { requireUser } from "@/lib/auth";
-import { getUsers } from "@/lib/users";
+import { getUserOptions } from "@/lib/users";
 import { getVisibleProjects } from "@/lib/work";
 import { isWorkspaceUser } from "@/lib/access";
 import { requirePageAccess } from "@/lib/page-access";
@@ -12,7 +13,10 @@ export default async function Projects({ searchParams }: Props) {
   const u = await requireUser();
   await requirePageAccess(u, "projects");
   const p = await searchParams,
-    [projects, users] = await Promise.all([getVisibleProjects(u), getUsers()]);
+    [projects, users] = await Promise.all([
+      getVisibleProjects(u),
+      isWorkspaceUser(u.username) ? getUserOptions() : [],
+    ]);
   return (
     <main className="shell">
       <Notification {...p} />
@@ -72,9 +76,9 @@ export default async function Projects({ searchParams }: Props) {
                 ))}
               </select>
             </label>
-            <button className="button primary" type="submit">
+            <PendingButton className="button primary" pendingLabel="กำลังสร้าง…">
               สร้างโปรเจกต์
-            </button>
+            </PendingButton>
           </form>
         </section>
       )}

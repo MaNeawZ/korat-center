@@ -1,3 +1,4 @@
+import { PendingButton } from "@/app/pending-button";
 import { createWorkLog } from "@/app/work-actions";
 import type { Project, WorkLog } from "@/lib/work";
 
@@ -105,9 +106,9 @@ export function WorkLogForm({
           defaultValue={initial?.next_plan ?? ""}
         />
       </label>
-      <button className="button primary" type="submit">
+      <PendingButton className="button primary">
         {submitLabel}
-      </button>
+      </PendingButton>
     </form>
   );
 }

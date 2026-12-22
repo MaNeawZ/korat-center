@@ -1,4 +1,5 @@
 "use client";
+import { PendingButton } from "@/app/pending-button";
 import { useRef } from "react";
 import Swal from "sweetalert2";
 export function ResignationDeleteButton({
@@ -33,9 +34,9 @@ export function ResignationDeleteButton({
         }
       }}
     >
-      <button className="button danger" type="submit">
+      <PendingButton className="button danger" pendingLabel="กำลังลบ…">
         ลบ
-      </button>
+      </PendingButton>
     </form>
   );
 }

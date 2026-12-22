@@ -10,10 +10,7 @@ export const dynamic = "force-dynamic";
 export default async function Employees({ searchParams }: Props) {
   const actor = await requireUser();
   await requirePageAccess(actor, "employees");
-  const params = await searchParams,
-    employees = (await getEmployees()).filter(
-      (item) => item.status === "active",
-    );
+  const [params, employees] = await Promise.all([searchParams, getEmployees("active")]);
   const positionGroups = Array.from(
     employees.reduce((groups, employee) => {
       const position = employee.position_name.trim() || "ไม่ระบุตำแหน่ง";

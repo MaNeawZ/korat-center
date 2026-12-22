@@ -24,10 +24,50 @@ export type AppUser = {
 };
 export type AuthUser = Pick<
   AppUser,
-  "id" | "name" | "username" | "email" | "role" | "image_b64" | "session_version"
+  "id" | "name" | "username" | "email" | "role" | "session_version"
 >;
+export async function getSessionUser(id: number): Promise<AuthUser | null> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("app_users")
+    .select("id,name,username,email,role,session_version")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw error;
+  return data as AuthUser | null;
+}
+
+export async function getUserAvatar(id: number) {
+  const { data } = await getSupabaseAdmin()
+    .from("app_users")
+    .select("image_b64")
+    .eq("id", id)
+    .maybeSingle();
+  return data?.image_b64 as string | null | undefined;
+}
 const publicColumns =
   "id,name,username,email,role,image_b64,discord_user_id,session_version,created_at,updated_at";
+
+export async function getUserOptions() {
+  const { data, error } = await getSupabaseAdmin()
+    .from("app_users")
+    .select("id,name,username,role")
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return data as Pick<AppUser, "id" | "name" | "username" | "role">[];
+}
+
+export async function getUserPage(from: number, to: number, onlyUserId?: number) {
+  const query = getSupabaseAdmin()
+    .from("app_users")
+    .select("id,name,username,email,role,image_b64", { count: "exact" })
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .range(from, to);
+  if (onlyUserId !== undefined) query.eq("id", onlyUserId);
+  const { data, error, count } = await query;
+  if (error) throw error;
+  return { users: data ?? [], count: count ?? 0 };
+}
 
 export async function getUsers(): Promise<AppUser[]> {
   const { data, error } = await getSupabaseAdmin()

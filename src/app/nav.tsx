@@ -1,12 +1,46 @@
 "use client";
+import { PendingButton } from "@/app/pending-button";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { isWorkspaceUser } from "@/lib/access";
 import { pageCatalog } from "@/lib/page-catalog";
 
-const items = [
+function MenuIcon({ icon, label }: { icon: string; label: string }) {
+  const { pending } = useLinkStatus();
+  return pending
+    ? <i className="menu-pending" role="status" aria-label={`กำลังเปิด${label}`}><b className="busy-spinner" /></i>
+    : <i aria-hidden="true">{icon}</i>;
+}
+
+function MenuLink({ item, active, close }: {
+  item: { href: string; label: string; icon: string };
+  active: boolean;
+  close: () => void;
+}) {
+  const [intent, setIntent] = useState(false);
+  const prepare = () => setIntent(true);
+  return (
+    <Link
+      href={item.href}
+      className={active ? "active" : ""}
+      aria-current={active ? "page" : undefined}
+      aria-label={item.label}
+      title={item.label}
+      prefetch={intent ? null : false}
+      onMouseEnter={prepare}
+      onFocus={prepare}
+      onTouchStart={prepare}
+      onNavigate={close}
+    >
+      <MenuIcon icon={item.icon} label={item.label} />
+      <span>{item.label}</span>
+    </Link>
+  );
+}
+
+export const items = [
   {
     key: "portfolio",
     href: "/dashboard/portfolio",
@@ -32,20 +66,21 @@ const items = [
     icon: "AC",
     exact: false,
   },
+  { key: "settings", href: "/dashboard/settings", label: "ตั้งค่าบัญชี", icon: "ME", exact: true },
 ];
 
 export function Nav({
   name,
   username,
   role,
-  image,
+  avatar,
   allowedPages,
   logout,
 }: {
   name: string;
   username: string;
   role: string;
-  image: string | null;
+  avatar: React.ReactNode;
   allowedPages: string[];
   logout: () => Promise<void>;
 }) {
@@ -59,7 +94,7 @@ export function Nav({
   return (
     <>
       <header className="mobile-topbar">
-        <Link href={homeHref} className="mobile-brand">
+        <Link href={homeHref} className="mobile-brand" onNavigate={close}>
           <b>T</b>
           <span>TeamSpace</span>
         </Link>
@@ -91,7 +126,7 @@ export function Nav({
             .filter((item) =>
               item.key === "permissions" || item.key === "portfolio" || item.key === "discord"
                 ? owner
-                : allowedPages.includes(item.key),
+                : item.key === "settings" || allowedPages.includes(item.key),
             )
             .map((item) => {
               const active = item.exact
@@ -99,35 +134,19 @@ export function Nav({
                 : pathname === item.href ||
                   pathname.startsWith(`${item.href}/`);
               return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={active ? "active" : ""}
-                  onClick={close}
-                >
-                  <i>{item.icon}</i>
-                  <span>{item.label}</span>
-                </Link>
+                <MenuLink key={item.href} item={item} active={active} close={close} />
               );
             })}
-          <Link
-            href="/dashboard/settings"
-            className={pathname === "/dashboard/settings" ? "active" : ""}
-            onClick={close}
-          >
-            <i>ME</i>
-            <span>ตั้งค่าบัญชี</span>
-          </Link>
         </nav>
         <div className="sidebar-account">
-          {image ? <img src={image} alt="" /> : <b>{name.charAt(0)}</b>}
+          {avatar}
           <div>
             <strong>{name}</strong>
             <span>{role}</span>
           </div>
         </div>
         <form action={logout} className="logout-form">
-          <button type="submit">ออกจากระบบ</button>
+          <PendingButton pendingLabel="กำลังออกจากระบบ…">ออกจากระบบ</PendingButton>
         </form>
       </aside>
     </>

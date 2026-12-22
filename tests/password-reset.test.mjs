@@ -58,7 +58,7 @@ const auth = loadTS("src/lib/auth.ts", {
     delete: () => { sessionCookie = undefined; },
   }) },
   "next/navigation": { redirect: (path) => { throw new Error(`REDIRECT:${path}`); } },
-  "@/lib/users": { getUser: async (id) => (await db.query("SELECT * FROM public.app_users WHERE id=$1", [id])).rows[0] ?? null },
+  "@/lib/users": { getSessionUser: async (id) => (await db.query("SELECT * FROM public.app_users WHERE id=$1", [id])).rows[0] ?? null },
 });
 const rpc = async (name, params) => {
   const queries = {

@@ -1,27 +1,27 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { canAccessHr } from "@/lib/access";
 import { importLeaveRecords, prepareLeaveRecords } from "@/lib/leave-records";
 
 const path = "/dashboard/leave-records/import";
-const go = (type: "success" | "error", message: string) =>
-  `${path}?${type}=${encodeURIComponent(message)}`;
+export type ImportResult = { error: string } | {
+  inserted: number; existing: number; duplicates: number; invalid: number;
+};
 
-export async function uploadLeaveRecords(formData: FormData) {
+export async function uploadLeaveRecords(formData: FormData): Promise<ImportResult> {
   const actor = await requireUser();
   if (!canAccessHr(actor.role, actor.username))
-    redirect(go("error", "คุณไม่มีสิทธิ์นำเข้าข้อมูลการลา"));
+    return { error: "คุณไม่มีสิทธิ์นำเข้าข้อมูลการลา" };
 
   const file = formData.get("csv_file");
   if (!(file instanceof File) || file.size === 0)
-    redirect(go("error", "กรุณาเลือกไฟล์ CSV"));
+    return { error: "กรุณาเลือกไฟล์ CSV" };
   if (!file.name.toLowerCase().endsWith(".csv"))
-    redirect(go("error", "รองรับเฉพาะไฟล์ .csv เท่านั้น"));
+    return { error: "รองรับเฉพาะไฟล์ .csv เท่านั้น" };
   if (file.size > 5_000_000)
-    redirect(go("error", "ไฟล์ต้องมีขนาดไม่เกิน 5 MB"));
+    return { error: "ไฟล์ต้องมีขนาดไม่เกิน 5 MB" };
 
   let prepared: ReturnType<typeof prepareLeaveRecords>;
   let inserted: number;
@@ -35,15 +35,10 @@ export async function uploadLeaveRecords(formData: FormData) {
         ? "ไม่พบแถวข้อมูลที่ถูกต้องในไฟล์ CSV"
         : error instanceof Error && error.message.startsWith("CSV ไม่มีคอลัมน์")
           ? error.message
-          : "นำเข้าข้อมูลไม่สำเร็จ กรุณาตรวจสอบ Migration และรูปแบบ CSV";
-    redirect(go("error", message));
+          : "นำเข้าข้อมูลไม่ครบ กรุณาลองอีกครั้ง ระบบจะข้ามรายการที่บันทึกแล้ว";
+    return { error: message };
   }
   const existing = prepared.records.length - inserted;
   revalidatePath(path);
-  redirect(
-    go(
-      "success",
-      `นำเข้าสำเร็จ ${inserted} รายการ · ข้ามข้อมูลเดิม ${existing} รายการ · ซ้ำในไฟล์ ${prepared.duplicatesInFile} รายการ · ไม่ถูกต้อง ${prepared.invalid} รายการ`,
-    ),
-  );
+  return { inserted, existing, duplicates: prepared.duplicatesInFile, invalid: prepared.invalid };
 }

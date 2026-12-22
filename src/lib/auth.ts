@@ -3,7 +3,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { SignJWT, jwtVerify } from "jose";
-import { getUser, type AuthUser } from "@/lib/users";
+import { getSessionUser, type AuthUser } from "@/lib/users";
 
 const COOKIE = "app_session";
 function secret() {
@@ -27,7 +27,7 @@ export const getSession = cache(async (): Promise<AuthUser | null> => {
     id = payload.id;
     sessionVersion = typeof payload.session_version === "number" ? payload.session_version : 0;
   } catch { return null; }
-  const user = await getUser(id);
+  const user = await getSessionUser(id);
   if (!user || user.session_version !== sessionVersion) return null;
   return {
     id: user.id,
@@ -35,7 +35,6 @@ export const getSession = cache(async (): Promise<AuthUser | null> => {
     username: user.username,
     email: user.email,
     role: user.role,
-    image_b64: user.image_b64,
     session_version: user.session_version,
   };
 });

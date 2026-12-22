@@ -1,3 +1,4 @@
+import { PendingButton } from "@/app/pending-button";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Notification } from "@/app/notification";
@@ -83,9 +84,9 @@ export default async function ProjectMembers({ params, searchParams }: Props) {
             <Link className="button secondary" href="/dashboard/projects">
               ยกเลิก
             </Link>
-            <button className="button primary" type="submit">
+            <PendingButton className="button primary">
               บันทึกสมาชิก
-            </button>
+            </PendingButton>
           </div>
         </form>
       </section>

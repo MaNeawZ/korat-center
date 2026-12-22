@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
 import type { AssignedTaskNotification } from "@/lib/project-tasks";
 
 const statusLabels = {
@@ -18,9 +17,7 @@ export function TaskNotifications() {
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const search = searchParams.toString();
+  const refreshNow = useRef<() => void>(() => {});
 
   useEffect(() => {
     const controller = new AbortController();
@@ -33,6 +30,7 @@ export function TaskNotifications() {
           cache: "no-store",
           signal: controller.signal,
         });
+        if (controller.signal.aborted) return;
         if (response.status === 401 || response.status === 403) {
           setTasks([]);
           setError(false);
@@ -50,6 +48,7 @@ export function TaskNotifications() {
         pending = false;
       }
     }
+    refreshNow.current = refresh;
     void refresh();
     const interval = window.setInterval(refresh, 30_000);
     window.addEventListener("focus", refresh);
@@ -60,10 +59,11 @@ export function TaskNotifications() {
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [pathname, search, open]);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
+    refreshNow.current();
     function onPointerDown(event: PointerEvent) {
       if (!container.current?.contains(event.target as Node)) setOpen(false);
     }

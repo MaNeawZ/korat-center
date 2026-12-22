@@ -40,7 +40,7 @@ export type EmployeeLeaveRecord = LeaveDashboardRecord & {
 };
 
 async function fetchPages(
-  filters?: LeaveDashboardFilters,
+  filters: LeaveDashboardFilters,
 ): Promise<LeaveDashboardRecord[]> {
   const rows: LeaveDashboardRecord[] = [];
   const pageSize = 1000;
@@ -52,14 +52,12 @@ async function fetchPages(
         "employee_id,attendance_date,count_leave,leave_type_code,leave_type_name",
       )
       .order("attendance_date", { ascending: false })
-      .range(from, from + pageSize - 1);
-    if (filters) {
-      query = query
-        .gte("attendance_date", filters.startDate)
-        .lte("attendance_date", filters.endDate);
-      if (filters.employeeId)
-        query = query.in("employee_id", getLeaveEmployeeCodes(filters.employeeId));
-    }
+      .order("id")
+      .range(from, from + pageSize - 1)
+      .gte("attendance_date", filters.startDate)
+      .lte("attendance_date", filters.endDate);
+    if (filters.employeeId)
+      query = query.in("employee_id", getLeaveEmployeeCodes(filters.employeeId));
     const { data, error } = await query;
     if (error) throw error;
     const page = (data ?? []) as LeaveDashboardRecord[];
@@ -83,21 +81,24 @@ export async function getLeaveDashboardRecords(filters: LeaveDashboardFilters) {
 }
 
 export async function getLeaveDashboardOptions() {
-  const rows = await fetchPages();
-  const employees = [...new Set(rows.map((row) => row.employee_id))].sort(
-    (a, b) => a.localeCompare(b, "th", { numeric: true }),
-  );
-  const leaveTypes = [
-    ...new Map(
-      rows.map((row) => {
-        const type = normalizeLeaveType(
-          row.leave_type_code,
-          row.leave_type_name,
-        );
-        return [type.code, type];
-      }),
-    ).values(),
-  ].sort((a, b) => a.name.localeCompare(b.name, "th"));
+  const ids = new Set<string>();
+  const types = new Map<string, ReturnType<typeof normalizeLeaveType>>();
+  const pageSize = 1000;
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await getSupabaseAdmin().from("app_leave_records")
+      .select("employee_id,leave_type_code,leave_type_name")
+      .order("attendance_date", { ascending: false }).order("id")
+      .range(from, from + pageSize - 1);
+    if (error) throw error;
+    for (const row of data ?? []) {
+      ids.add(getLeaveEmployeeId(row.employee_id));
+      const type = normalizeLeaveType(row.leave_type_code, row.leave_type_name);
+      types.set(type.code, type);
+    }
+    if (!data || data.length < pageSize) break;
+  }
+  const employees = [...ids].sort(new Intl.Collator("th", { numeric: true }).compare);
+  const leaveTypes = [...types.values()].sort((a, b) => a.name.localeCompare(b.name, "th"));
   return { employees, leaveTypes };
 }
 
@@ -112,6 +113,7 @@ export async function getEmployeeLeaveRecords(employeeId: string) {
       )
       .in("employee_id", getLeaveEmployeeCodes(employeeId))
       .order("attendance_date", { ascending: false })
+      .order("id")
       .range(from, from + pageSize - 1);
     if (error) throw error;
     const page = (data ?? []) as EmployeeLeaveRecord[];

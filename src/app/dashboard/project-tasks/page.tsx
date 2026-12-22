@@ -1,4 +1,6 @@
+import { FilterForm, PendingButton } from "@/app/pending-button";
 import Link from "next/link";
+import { Suspense, type ComponentProps } from "react";
 import { Notification } from "@/app/notification";
 import { ProjectTaskDataTable } from "@/app/project-task-data-table";
 import { ProjectTaskForm } from "@/app/project-task-form";
@@ -21,16 +23,13 @@ export const dynamic = "force-dynamic";
 export default async function ProjectTasks({ searchParams }: Props) {
   const actor = await requireUser();
   await requirePageAccess(actor, "project_tasks");
-  const params = await searchParams;
-  const projects = await getVisibleProjects(actor);
+  const [params, projects] = await Promise.all([searchParams, getVisibleProjects(actor)]);
   const requestedProject = Number(params.project);
   const selectedProject =
     projects.find((item) => item.id === requestedProject) ??
     projects[0] ??
     null;
-  const tasks = selectedProject
-    ? await getProjectTasks(selectedProject.id)
-    : [];
+  const tasks = selectedProject ? getProjectTasks(selectedProject.id) : Promise.resolve([]);
   const projectOptions = projects.map((project) => ({
     id: project.id,
     name: project.name,
@@ -55,7 +54,7 @@ export default async function ProjectTasks({ searchParams }: Props) {
           )}
         </div>
         <div className="counter">
-          <strong>{tasks.length}</strong>
+          <strong><Suspense key={selectedProject?.id} fallback="…"><TaskCount tasks={tasks} /></Suspense></strong>
           <span>งานในโปรเจกต์</span>
         </div>
       </header>
@@ -85,7 +84,7 @@ export default async function ProjectTasks({ searchParams }: Props) {
                 <p className="eyebrow">TASK LIST</p>
                 <h2>{selectedProject!.name}</h2>
               </div>
-              <form method="get">
+              <FilterForm>
                 <select name="project" defaultValue={selectedProject!.id}>
                   {projects.map((project) => (
                     <option key={project.id} value={project.id}>
@@ -93,20 +92,32 @@ export default async function ProjectTasks({ searchParams }: Props) {
                     </option>
                   ))}
                 </select>
-                <button className="button secondary" type="submit">
+                <PendingButton className="button secondary" pendingLabel="กำลังโหลด…">
                   เลือกโปรเจกต์
-                </button>
-              </form>
+                </PendingButton>
+              </FilterForm>
             </div>
-            <ProjectTaskDataTable
-              tasks={tasks}
-              currentUserId={actor.id}
-              canEditAll={isWorkspaceUser(actor.username)}
-              projects={projectOptions}
-            />
+            <Suspense key={selectedProject!.id} fallback={<div className="panel route-placeholder" role="status">กำลังโหลดงาน…</div>}>
+              <TaskTable
+                tasks={tasks}
+                currentUserId={actor.id}
+                canEditAll={isWorkspaceUser(actor.username)}
+                projects={projectOptions}
+              />
+            </Suspense>
           </section>
         </>
       )}
     </main>
   );
+}
+
+type Tasks = { tasks: ReturnType<typeof getProjectTasks> };
+
+async function TaskCount({ tasks }: Tasks) {
+  return (await tasks).length;
+}
+
+async function TaskTable({ tasks, ...props }: Tasks & Omit<ComponentProps<typeof ProjectTaskDataTable>, "tasks">) {
+  return <ProjectTaskDataTable {...props} tasks={await tasks} />;
 }

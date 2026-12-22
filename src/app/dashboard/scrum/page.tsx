@@ -1,3 +1,4 @@
+import { FilterForm, PendingButton } from "@/app/pending-button";
 import Link from "next/link";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
@@ -30,14 +31,14 @@ export default async function ScrumPage({ searchParams }: {
       {!project ? <section className="panel empty-state"><b>ยังไม่มีโปรเจกต์ที่คุณเข้าถึงได้</b>
         <p>ให้ผู้ดูแลเพิ่มคุณเป็นสมาชิกโปรเจกต์ก่อนเริ่มบันทึก Scrum</p></section> : <>
         <section className={`panel ${styles.selector}`}>
-          <form method="get" className={styles.selectorForm}>
+          <FilterForm className={styles.selectorForm}>
             <label>โปรเจกต์<select name="project" defaultValue={project.id}>
               {projects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select></label>
             <label>วันที่ Scrum<input type="date" name="date" defaultValue={date} required /></label>
-            <button className="button primary" type="submit">แสดง Scrum</button>
+            <PendingButton className="button primary" pendingLabel="กำลังโหลด…">แสดง Scrum</PendingButton>
             <Link className="button secondary" href={`/dashboard/scrum?project=${project.id}&date=${today}`}>วันนี้</Link>
-          </form>
+          </FilterForm>
           <p className={styles.hint}>เลือกวันที่เพื่อดูประวัติย้อนหลัง · สมาชิกบันทึกของตัวเอง หัวหน้าบันทึกให้สมาชิกได้</p>
         </section>
         {!result?.available ? <section className="panel empty-state" role="alert"><b>ยังไม่สามารถโหลด Scrum ได้</b>

@@ -6,10 +6,12 @@ import { DeleteButton } from "@/app/delete-button";
 import { ImagePicker } from "@/app/image-picker";
 import { Notification } from "@/app/notification";
 import { requireUser } from "@/lib/auth";
-import { canManage, getUsers } from "@/lib/users";
+import { canManage, getUserPage } from "@/lib/users";
+import { pageRange } from "@/lib/page-range";
+import { PageLinks } from "@/app/page-links";
 import { isWorkspaceUser } from "@/lib/access";
 import { requirePageAccess } from "@/lib/page-access";
-type Props = { searchParams: Promise<{ success?: string; error?: string }> };
+type Props = { searchParams: Promise<{ success?: string; error?: string; page?: string }> };
 export const dynamic = "force-dynamic";
 export default async function Dashboard({ searchParams }: Props) {
   const actor = await requireUser();
@@ -19,10 +21,8 @@ export default async function Dashboard({ searchParams }: Props) {
     isWorkspaceUser(actor.username) ||
     actor.role === "superadmin" ||
     actor.role === "admin";
-  const visibleUsers = await getUsers();
-  const users = canAdminUsers
-    ? visibleUsers
-    : visibleUsers.filter((user) => user.id === actor.id);
+  const { page, size, from, to } = pageRange(params.page, 12);
+  const { users, count } = await getUserPage(from, to, canAdminUsers ? undefined : actor.id);
   return (
     <main className="shell">
       <Notification success={params.success} error={params.error} />
@@ -33,7 +33,7 @@ export default async function Dashboard({ searchParams }: Props) {
           <p className="subtitle">จัดการบัญชีและสิทธิ์ตามขอบเขตของคุณ</p>
         </div>
         <div className="counter">
-          <strong>{users.length}</strong>
+          <strong>{count}</strong>
           <span>บัญชีที่มองเห็น</span>
         </div>
       </header>
@@ -93,7 +93,7 @@ export default async function Dashboard({ searchParams }: Props) {
           </form>
         </section>
       )}
-      <section className="panel">
+      <section className="panel" id="users">
         <div className="section-heading">
           <span>LIST</span>
           <div>
@@ -135,6 +135,7 @@ export default async function Dashboard({ searchParams }: Props) {
             </article>
           ))}
         </div>
+        <PageLinks page={page} size={size} count={count} anchor="users" />
       </section>
     </main>
   );

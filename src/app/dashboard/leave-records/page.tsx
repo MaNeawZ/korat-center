@@ -1,3 +1,4 @@
+import { Suspense, type ComponentProps } from "react";
 import { LeaveDashboardFilters } from "@/app/leave-dashboard-filters";
 import { requireUser } from "@/lib/auth";
 import { requirePageAccess } from "@/lib/page-access";
@@ -6,7 +7,7 @@ import {
   getLeaveDashboardRecords,
   normalizeLeaveType,
 } from "@/lib/leave-dashboard";
-import { getEmployees } from "@/lib/employees";
+import { getEmployeeNames } from "@/lib/employees";
 import {
   getLeaveEmployeeId,
   getLeaveEmployeeNames,
@@ -61,17 +62,55 @@ export default async function LeaveDashboard({ searchParams }: Props) {
   const endDate =
     mode === "day" ? date : `${month}-${String(lastDay).padStart(2, "0")}`;
 
-  const [records, options, employees] = await Promise.all([
-    getLeaveDashboardRecords({
-      startDate,
-      endDate,
-      employeeId: params.employee || undefined,
-      leaveTypeCode: params.leave_type || undefined,
-    }),
-    getLeaveDashboardOptions(),
-    getEmployees(),
-  ]);
-  const employeeNames = getLeaveEmployeeNames(employees);
+  const names = getEmployeeNames().then(getLeaveEmployeeNames);
+  const filters = {
+    startDate,
+    endDate,
+    employeeId: params.employee || undefined,
+    leaveTypeCode: params.leave_type || undefined,
+  };
+  const periodLabel =
+    mode === "day"
+      ? new Intl.DateTimeFormat("th-TH", { dateStyle: "long" }).format(
+          new Date(`${date}T00:00:00+07:00`),
+        )
+      : new Intl.DateTimeFormat("th-TH", {
+          month: "long",
+          year: "numeric",
+        }).format(new Date(`${month}-01T00:00:00+07:00`));
+
+  return (
+    <main className="shell">
+      <header className="dashboard-hero">
+        <div>
+          <p className="eyebrow">LEAVE ANALYTICS</p>
+          <h1>ภาพรวมการลา</h1>
+          <p className="subtitle">สรุปข้อมูลการลา {periodLabel}</p>
+        </div>
+      </header>
+      <Suspense fallback={<div className="panel route-loading" role="status">กำลังโหลดตัวกรอง…</div>}>
+        <FilterOptions
+          names={names}
+          mode={mode}
+          month={month}
+          date={date}
+          employeeId={params.employee ? getLeaveEmployeeId(params.employee) : ""}
+          leaveTypeCode={params.leave_type ?? ""}
+          threshold={threshold}
+        />
+      </Suspense>
+      <Suspense fallback={<div className="panel route-placeholder" role="status">กำลังสรุปข้อมูลการลา…</div>}>
+        <LeaveSummary names={names} filters={filters} threshold={threshold} />
+      </Suspense>
+    </main>
+  );
+}
+
+type Names = { names: Promise<Map<string, string>> };
+
+async function FilterOptions({ names, ...props }: Names &
+  Omit<ComponentProps<typeof LeaveDashboardFilters>, "employees" | "leaveTypes">) {
+  const [employeeNames, options] = await Promise.all([names, getLeaveDashboardOptions()]);
   const employeeOptions = options.employees.map((id) => ({
     value: id,
     label: `${id} — ${employeeNames.get(id) ?? "ไม่พบชื่อพนักงาน"}`,
@@ -81,6 +120,14 @@ export default async function LeaveDashboard({ searchParams }: Props) {
     label: type.name,
   }));
 
+  return <LeaveDashboardFilters key={props.mode} {...props} employees={employeeOptions} leaveTypes={leaveTypeOptions} />;
+}
+
+async function LeaveSummary({ names, filters, threshold }: Names & {
+  filters: Parameters<typeof getLeaveDashboardRecords>[0];
+  threshold: number;
+}) {
+  const [employeeNames, records] = await Promise.all([names, getLeaveDashboardRecords(filters)]);
   const typeMap = new Map<
     string,
     { code: string; name: string; count: number; leaveUnits: number }
@@ -120,36 +167,8 @@ export default async function LeaveDashboard({ searchParams }: Props) {
     .filter((employee) => employee.count > threshold)
     .sort((a, b) => b.count - a.count);
 
-  const periodLabel =
-    mode === "day"
-      ? new Intl.DateTimeFormat("th-TH", { dateStyle: "long" }).format(
-          new Date(`${date}T00:00:00+07:00`),
-        )
-      : new Intl.DateTimeFormat("th-TH", {
-          month: "long",
-          year: "numeric",
-        }).format(new Date(`${month}-01T00:00:00+07:00`));
-
   return (
-    <main className="shell">
-      <header className="dashboard-hero">
-        <div>
-          <p className="eyebrow">LEAVE ANALYTICS</p>
-          <h1>ภาพรวมการลา</h1>
-          <p className="subtitle">สรุปข้อมูลการลา {periodLabel}</p>
-        </div>
-      </header>
-      <LeaveDashboardFilters
-          key={mode}
-        mode={mode}
-        month={month}
-        date={date}
-        employeeId={params.employee ? getLeaveEmployeeId(params.employee) : ""}
-        leaveTypeCode={params.leave_type ?? ""}
-        threshold={threshold}
-        employees={employeeOptions}
-        leaveTypes={leaveTypeOptions}
-      />
+    <>
       <section className="leave-metrics">
         <article className="panel">
           <span>รายการลาทั้งหมด</span>
@@ -251,6 +270,6 @@ export default async function LeaveDashboard({ searchParams }: Props) {
           )}
         </article>
       </section>
-    </main>
+    </>
   );
 }

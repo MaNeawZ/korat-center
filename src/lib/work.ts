@@ -31,37 +31,29 @@ export type WorkLog = {
   app_projects: { name: string } | null;
 };
 export async function getVisibleProjects(user: AuthUser) {
-  let projectIds: number[] | null = null;
-  if (
-    !isWorkspaceUser(user.username) &&
-    user.role !== "superadmin" &&
-    user.role !== "admin"
-  ) {
-    const { data } = await getSupabaseAdmin()
-      .from("app_project_members")
-      .select("project_id")
-      .eq("user_id", user.id);
-    projectIds = (data ?? []).map((item) => item.project_id);
-    if (!projectIds.length) return [];
-  }
-  let q = getSupabaseAdmin()
+  const seeAll = isWorkspaceUser(user.username) || user.role === "superadmin" || user.role === "admin";
+  const fields = "id,name,description,status,start_date,due_date,created_by,app_project_members(user_id,app_users(name))";
+  // Filter projects by membership without filtering the roster used by the task and Scrum forms.
+  const query = getSupabaseAdmin()
     .from("app_projects")
-    .select("*,app_project_members(user_id,app_users(name))")
+    .select(seeAll ? fields : fields + ",access:app_project_members!inner()")
     .order("created_at", { ascending: false });
-  if (projectIds) q = q.in("id", projectIds);
-  const { data, error } = await q;
+  if (!seeAll) query.eq("access.user_id", user.id);
+  const { data, error } = await query.returns<Project[]>();
   if (error) throw error;
-  return data as Project[];
+  return data ?? [];
 }
-export async function getMyLogs(id: number) {
-  const { data, error } = await getSupabaseAdmin()
+export async function getMyLogs(id: number, from: number, to: number) {
+  const { data, error, count } = await getSupabaseAdmin()
     .from("app_work_logs")
-    .select("*,app_users(name),app_projects(name)")
+    .select("id,work_date,title,detail,status,minutes_spent,blocker,next_plan", { count: "exact" })
     .eq("user_id", id)
     .eq("visibility", "private")
-    .order("work_date", { ascending: false });
+    .order("work_date", { ascending: false })
+    .order("id", { ascending: false })
+    .range(from, to);
   if (error) throw error;
-  return data as WorkLog[];
+  return { logs: data ?? [], count: count ?? 0 };
 }
 export async function getMyLog(logId: number, userId: number) {
   const { data, error } = await getSupabaseAdmin()

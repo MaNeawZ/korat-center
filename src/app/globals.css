@@ -15,10 +15,28 @@ button[aria-busy="true"] .busy-spinner { margin-inline-end: 4px; }
 button:focus-visible, a:focus-visible { outline: 3px solid #8999f5; outline-offset: 3px; }
 .route-loading { display: flex; align-items: center; gap: 10px; color: var(--indigo); font-weight: 700; }
 .panel.route-placeholder {
+  margin-top: 20px;
+  display: grid;
+  gap: 20px;
+  align-content: center;
   min-height: 210px;
   background-image: linear-gradient(100deg, transparent 20%, #4353b70d 50%, transparent 80%);
   background-size: 200% 100%;
   animation: route-slide 1.4s linear infinite;
+}
+.route-placeholder > div { background: #8794bf24; height: 13px; border-radius: 8px; }
+.route-placeholder > div:first-child { width: 35%; height: 22px; }
+.route-placeholder > div:last-child { width: 65%; }
+.app-shell:has(.menu-pending)::after {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: 4px;
+  z-index: 100;
+  pointer-events: none;
+  background: linear-gradient(90deg, #8999f5, #4354bd, #8999f5);
+  background-size: 200% 100%;
+  animation: route-slide 1s linear infinite;
 }
 @keyframes route-slide { to { background-position: -200% 0; } }
 @keyframes global-loading-spin {
@@ -27,7 +45,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #8999f5; outline-offs
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .busy-spinner, .panel.route-placeholder {
+  .busy-spinner, .panel.route-placeholder, .app-shell:has(.menu-pending)::after {
     animation: none;
   }
 }
@@ -207,7 +225,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #8999f5; outline-offs
   align-items: center;
   gap: 10px;
 }
-.table-pagination button {
+.table-pagination button, .table-pagination a {
   border: 1px solid var(--line);
   background: #fff;
   border-radius: 8px;
@@ -759,11 +777,14 @@ a {
   background: rgba(255, 255, 255, 0.06);
   color: #fff;
 }
-.sidebar-nav a.active {
+.sidebar-nav:not(:has(.menu-pending)) a.active,
+.sidebar-nav a:has(.menu-pending) {
   color: #fff;
   background: rgba(255, 255, 255, 0.1);
   box-shadow: inset 3px 0 #8490ed;
 }
+.sidebar-nav a:has(.menu-pending) { transition: none; cursor: progress; }
+.sidebar-nav .menu-pending { font-size: 16px; }
 .sidebar-nav i {
   width: 30px;
   height: 30px;

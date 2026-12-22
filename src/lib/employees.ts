@@ -13,12 +13,22 @@ export type Employee = {
 };
 const columns =
   "id,position_name,first_name,last_name,nick_name,start_date,status,created_at,updated_at";
-export async function getEmployees() {
+export async function getEmployeeNames() {
   const { data, error } = await getSupabaseAdmin()
+    .from("app_employees")
+    .select("id,first_name,last_name");
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function getEmployees(status?: Employee["status"]) {
+  const query = getSupabaseAdmin()
     .from("app_employees")
     .select(columns)
     .order("status", { ascending: true })
     .order("first_name", { ascending: true });
+  if (status) query.eq("status", status);
+  const { data, error } = await query;
   if (error) throw error;
   return data as Employee[];
 }

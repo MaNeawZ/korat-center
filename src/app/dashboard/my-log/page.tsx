@@ -3,14 +3,17 @@ import { Notification } from "@/app/notification";
 import { WorkLogForm } from "@/app/work-log-form";
 import { requireUser } from "@/lib/auth";
 import { getMyLogs } from "@/lib/work";
+import { pageRange } from "@/lib/page-range";
+import { PageLinks } from "@/app/page-links";
+import { Suspense } from "react";
 import { requirePageAccess } from "@/lib/page-access";
-type Props = { searchParams: Promise<{ success?: string; error?: string }> };
+type Props = { searchParams: Promise<{ success?: string; error?: string; page?: string }> };
 export const dynamic = "force-dynamic";
 export default async function MyLog({ searchParams }: Props) {
   const user = await requireUser();
   await requirePageAccess(user, "private_log");
   const messages = await searchParams;
-  const logs = await getMyLogs(user.id);
+  const range = pageRange(messages.page, 20);
   return (
     <main className="shell">
       <Notification {...messages} />
@@ -32,7 +35,19 @@ export default async function MyLog({ searchParams }: Props) {
         </div>
         <WorkLogForm projects={[]} visibility="private" />
       </section>
-      <section className="timeline">
+      <section className="timeline" id="logs">
+        <Suspense key={range.page} fallback={<div className="panel route-placeholder" role="status">กำลังโหลดบันทึก…</div>}>
+          <LogHistory id={user.id} range={range} />
+        </Suspense>
+      </section>
+    </main>
+  );
+}
+
+async function LogHistory({ id, range }: { id: number; range: ReturnType<typeof pageRange> }) {
+  const { logs, count } = await getMyLogs(id, range.from, range.to);
+  return (
+    <>
         {logs.map((log) => (
           <article className="timeline-item" key={log.id}>
             <time>{log.work_date}</time>
@@ -62,7 +77,7 @@ export default async function MyLog({ searchParams }: Props) {
             </div>
           </article>
         ))}
-      </section>
-    </main>
+      <PageLinks page={range.page} size={range.size} count={count} anchor="logs" />
+    </>
   );
 }
